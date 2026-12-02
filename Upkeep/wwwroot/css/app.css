@@ -430,12 +430,17 @@ a {
 
 .search-result-copy span,
 .search-result time,
+.search-result-kind,
 .search-empty {
     color: var(--color-muted);
     font-size: 11px;
 }
 
 .search-result time {
+    flex: 0 0 auto;
+}
+
+.search-result-kind {
     flex: 0 0 auto;
 }
 

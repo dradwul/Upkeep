@@ -30,17 +30,17 @@
             </button>
         </section>
 
-        @if (HasLogEntries)
+        @if (categories.Count > 0)
         {
-            <section class="log-search" aria-label="Sök i loggboken">
+            <section class="log-search" aria-label="Sök i kategorier och loggbok">
                 <div class="search-box">
                     <i data-lucide="search" aria-hidden="true"></i>
-                    <label class="visually-hidden" for="log-search-input">Sök i loggboken</label>
+                    <label class="visually-hidden" for="log-search-input">Sök i kategorier och loggbok</label>
                     <input id="log-search-input"
                            type="search"
                            @bind="searchQuery"
                            @bind:event="oninput"
-                           placeholder="Sök på titel, anteckning, märke eller modell"
+                           placeholder="Sök i kategorier, uppgifter och händelser"
                            autocomplete="off" />
                     @if (!string.IsNullOrWhiteSpace(searchQuery))
                     {
@@ -51,15 +51,28 @@
                 </div>
                 @if (!string.IsNullOrWhiteSpace(searchQuery))
                 {
+                    var categoryResults = GetCategorySearchResults();
                     var searchResults = GetSearchResults();
                     <div class="search-results" role="region" aria-label="Sökresultat" aria-live="polite">
-                        @if (searchResults.Count == 0)
+                        @if (categoryResults.Count == 0 && searchResults.Count == 0)
                         {
-                            <p class="search-empty">Inga händelser hittades.</p>
+                            <p class="search-empty">Inga kategorier eller händelser hittades.</p>
                         }
                         else
                         {
                             <ul>
+                                @foreach (var result in categoryResults)
+                                {
+                                    <li>
+                                        <button class="search-result" type="button" @onclick="() => OpenCategorySearchResult(result.Category)">
+                                            <span class="search-result-copy">
+                                                <strong>@result.Category.Name</strong>
+                                                <span>@(result.MatchingDetails is null ? "Kategori" : $"Uppgift · {result.MatchingDetails}")</span>
+                                            </span>
+                                            <span class="search-result-kind">Kategori</span>
+                                        </button>
+                                    </li>
+                                }
                                 @foreach (var result in searchResults)
                                 {
                                     <li>
@@ -737,6 +750,33 @@
         return string.Join(" · ", details);
     }
 
+    private List<CategorySearchResult> GetCategorySearchResults()
+    {
+        var query = searchQuery.Trim();
+        if (query.Length == 0)
+        {
+            return [];
+        }
+
+        return categories
+            .Select(category =>
+            {
+                var matchingDetails = category.Details
+                    .Where(detail =>
+                        ContainsSearchText(detail.Label, query) ||
+                        ContainsSearchText(detail.Value, query))
+                    .Select(detail => $"{detail.Label}: {detail.Value}")
+                    .ToList();
+                var categoryNameMatches = ContainsSearchText(category.Name, query);
+                return (Category: category, MatchingDetails: matchingDetails, CategoryNameMatches: categoryNameMatches);
+            })
+            .Where(result => result.CategoryNameMatches || result.MatchingDetails.Count > 0)
+            .Select(result => new CategorySearchResult(
+                result.Category,
+                result.MatchingDetails.Count == 0 ? null : string.Join(" · ", result.MatchingDetails)))
+            .ToList();
+    }
+
     private List<SearchResult> GetSearchResults()
     {
         var query = searchQuery.Trim();
@@ -767,6 +807,12 @@
     private void OpenSearchResult(SearchResult result)
     {
         selectedCategory = result.Category;
+        searchQuery = string.Empty;
+    }
+
+    private void OpenCategorySearchResult(Category category)
+    {
+        selectedCategory = category;
         searchQuery = string.Empty;
     }
 
@@ -1451,6 +1497,8 @@
     }
 
     private sealed record MaintenanceReminder(Category Category, SubCategory SubCategory, LogEntry Entry);
+
+    private sealed record CategorySearchResult(Category Category, string? MatchingDetails);
 
     private sealed record SearchResult(Category Category, SubCategory SubCategory, LogEntry Entry);
 

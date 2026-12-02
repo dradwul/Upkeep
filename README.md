@@ -17,7 +17,7 @@ The dashboard seeds Swedish car and home examples on first launch. Category temp
 
 Log entries can optionally include a follow-up date. Overdue items and items due within 30 days appear in the dashboard's **Att följa upp** list. From a reminder, you can open its category or register the maintenance as completed; saving the new log entry clears the old reminder while preserving its history. These reminders are shown when the app is open and do not send push notifications.
 
-When log entries exist, the dashboard also provides a search across entry titles, notes, brands, models, specifications, and their category or subcategory names. Selecting a result opens its category.
+The dashboard search finds categories by name or by their profile detail labels and values, including categories without log entries. It also searches log entry titles, notes, brands, models, specifications, and category or subcategory names. Selecting a result opens its category.
 
 When costs have been recorded, the dashboard shows annual totals by category. The year selector includes years with recorded costs and the current year.
 
