@@ -30,6 +30,57 @@
             </button>
         </section>
 
+        @if (HasLogEntries)
+        {
+            <section class="log-search" aria-label="Sök i loggboken">
+                <div class="search-box">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    <label class="visually-hidden" for="log-search-input">Sök i loggboken</label>
+                    <input id="log-search-input"
+                           type="search"
+                           @bind="searchQuery"
+                           @bind:event="oninput"
+                           placeholder="Sök på titel, anteckning, märke eller modell"
+                           autocomplete="off" />
+                    @if (!string.IsNullOrWhiteSpace(searchQuery))
+                    {
+                        <button class="search-clear" type="button" aria-label="Rensa sökning" @onclick="() => searchQuery = string.Empty">
+                            <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(searchQuery))
+                {
+                    var searchResults = GetSearchResults();
+                    <div class="search-results" role="region" aria-label="Sökresultat" aria-live="polite">
+                        @if (searchResults.Count == 0)
+                        {
+                            <p class="search-empty">Inga händelser hittades.</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var result in searchResults)
+                                {
+                                    <li>
+                                        <button class="search-result" type="button" @onclick="() => OpenSearchResult(result)">
+                                            <span class="search-result-copy">
+                                                <strong>@result.Entry.Title</strong>
+                                                <span>@result.Category.Name · @result.SubCategory.Name</span>
+                                            </span>
+                                            <time datetime="@result.Entry.Date.ToString("yyyy-MM-dd")">
+                                                @result.Entry.Date.ToString("yyyy-MM-dd", SwedishCulture)
+                                            </time>
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
         <section class="category-section" aria-labelledby="category-heading">
             <div class="section-heading">
                 <h2 id="category-heading">Kategorier</h2>
@@ -338,6 +389,7 @@
     private static readonly HashSet<string> SupportedIcons = ["car-front", "house", "bike", "trees", "box"];
     private List<Category> categories = [];
     private Category? selectedCategory;
+    private string searchQuery = string.Empty;
     private NewCategoryInput newCategory = new();
     private NewSubCategoryInput newSubCategory = new();
     private NewLogEntryInput newLogEntry = new();
@@ -388,6 +440,9 @@
             subCategory.IsSampleData == true ||
             subCategory.LogEntries.Any(entry => entry.IsSampleData == true)));
 
+    private bool HasLogEntries => categories.Any(category =>
+        category.SubCategories.Any(subCategory => subCategory.LogEntries.Count > 0));
+
     private string GetCategorySummary(Category category)
     {
         var subCategoryCount = category.SubCategories.Count;
@@ -421,6 +476,39 @@
             details.Add($"{entry.Mileage.Value.ToString("N0", SwedishCulture)} km");
         }
         return string.Join(" · ", details);
+    }
+
+    private List<SearchResult> GetSearchResults()
+    {
+        var query = searchQuery.Trim();
+        if (query.Length == 0)
+        {
+            return [];
+        }
+
+        return categories
+            .SelectMany(category => category.SubCategories.SelectMany(subCategory =>
+                subCategory.LogEntries
+                    .Where(entry =>
+                        ContainsSearchText(entry.Title, query) ||
+                        ContainsSearchText(entry.Notes, query) ||
+                        ContainsSearchText(entry.Brand, query) ||
+                        ContainsSearchText(entry.Model, query) ||
+                        ContainsSearchText(entry.Specifications, query) ||
+                        ContainsSearchText(category.Name, query) ||
+                        ContainsSearchText(subCategory.Name, query))
+                    .Select(entry => new SearchResult(category, subCategory, entry))))
+            .OrderByDescending(result => result.Entry.Date)
+            .ToList();
+    }
+
+    private static bool ContainsSearchText(string? value, string query) =>
+        value?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
+
+    private void OpenSearchResult(SearchResult result)
+    {
+        selectedCategory = result.Category;
+        searchQuery = string.Empty;
     }
 
     private List<MaintenanceReminder> GetReminders()
@@ -928,4 +1016,6 @@
     }
 
     private sealed record MaintenanceReminder(Category Category, SubCategory SubCategory, LogEntry Entry);
+
+    private sealed record SearchResult(Category Category, SubCategory SubCategory, LogEntry Entry);
 }

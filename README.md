@@ -17,6 +17,8 @@ The dashboard seeds Swedish car and home examples on first launch. Category temp
 
 Log entries can optionally include a follow-up date. Overdue items and items due within 30 days appear in the dashboard's **Att följa upp** list. From a reminder, you can open its category or register the maintenance as completed; saving the new log entry clears the old reminder while preserving its history. These reminders are shown when the app is open and do not send push notifications.
 
+When log entries exist, the dashboard also provides a search across entry titles, notes, brands, models, specifications, and their category or subcategory names. Selecting a result opens its category.
+
 See [CHANGELOG.md](CHANGELOG.md) for feature history and release notes.
 
 Run locally with `dotnet run --project Upkeep/Upkeep.csproj`.
