@@ -6,6 +6,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Edit main category names and icons; delete categories and their nested data after confirmation.
 - Add optional, user-defined details to categories and include them in JSON backups and CSV exports.
 - Summarize recorded maintenance costs by category and selectable year.
 - Export the maintenance logbook as a UTF-8, semicolon-delimited CSV spreadsheet with Swedish column names and formula-like text escaped.

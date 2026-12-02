@@ -577,22 +577,43 @@ a {
     gap: 10px;
 }
 
-.category-card {
+.category-card-item {
     min-height: 78px;
-    padding: 13px;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 13px;
     border: 1px solid var(--color-border);
     border-radius: 6px;
     background: var(--color-surface);
+}
+
+.category-card-item:hover,
+.category-card-item.is-selected,
+.category-card-item:focus-within {
+    border-color: var(--color-accent);
+}
+
+.category-card {
+    min-width: 0;
+    min-height: 76px;
+    padding: 13px;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 13px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--color-text);
     text-align: left;
     cursor: pointer;
 }
 
-.category-card:hover,
-.category-card.is-selected {
-    border-color: var(--color-accent);
+.category-card-actions {
+    padding-right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .category-icon {

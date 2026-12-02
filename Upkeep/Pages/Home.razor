@@ -121,16 +121,26 @@
                 <div class="category-grid">
                     @foreach (var category in categories)
                     {
-                        <button class="category-card @(selectedCategory?.Id == category.Id ? "is-selected" : "")"
-                                type="button"
-                                @onclick="() => SelectCategory(category)"
-                                aria-pressed="@(selectedCategory?.Id == category.Id)">
-                            <span class="category-icon"><i data-lucide="@category.Icon" aria-hidden="true"></i></span>
-                            <span class="category-card-copy">
-                                <span class="category-name">@category.Name</span>
-                                <span class="category-meta">@GetCategorySummary(category)</span>
-                            </span>
-                        </button>
+                        <article class="category-card-item @(selectedCategory?.Id == category.Id ? "is-selected" : "")">
+                            <button class="category-card"
+                                    type="button"
+                                    @onclick="() => SelectCategory(category)"
+                                    aria-pressed="@(selectedCategory?.Id == category.Id)">
+                                <span class="category-icon"><i data-lucide="@category.Icon" aria-hidden="true"></i></span>
+                                <span class="category-card-copy">
+                                    <span class="category-name">@category.Name</span>
+                                    <span class="category-meta">@GetCategorySummary(category)</span>
+                                </span>
+                            </button>
+                            <div class="category-card-actions">
+                                <button class="text-button row-action" type="button" aria-label="Redigera kategori @category.Name" @onclick="() => OpenEditCategory(category)">
+                                    <i data-lucide="pencil" aria-hidden="true"></i>
+                                </button>
+                                <button class="text-button row-action delete-action" type="button" aria-label="Ta bort kategori @category.Name" @onclick="() => DeleteCategory(category)">
+                                    <i data-lucide="trash-2" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </article>
                     }
                 </div>
             }
@@ -320,19 +330,22 @@
     <div class="modal-backdrop" @onclick="CloseAddCategory" @onkeydown="HandleModalKeyDown">
         <section class="category-modal" role="dialog" aria-modal="true" aria-labelledby="modal-heading" @onclick:stopPropagation="true">
             <div class="modal-heading">
-                <h2 id="modal-heading">Ny kategori</h2>
+                <h2 id="modal-heading">@(editingCategory is null ? "Ny kategori" : "Redigera kategori")</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseAddCategory">
                     <i data-lucide="x"></i>
                 </button>
             </div>
-            <EditForm Model="newCategory" OnValidSubmit="CreateCategory">
+            <EditForm Model="newCategory" OnValidSubmit="SaveCategory">
                 <DataAnnotationsValidator />
-                <label for="category-template">Förslag</label>
-                <select id="category-template" @bind="newCategory.Template" @bind:after="ApplyCategoryTemplate">
-                    <option value="">Egen kategori</option>
-                    <option value="car">Bil (olja, service, däck, bromsar)</option>
-                    <option value="home">Hem (ytskikt, rum, installationer)</option>
-                </select>
+                @if (editingCategory is null)
+                {
+                    <label for="category-template">Förslag</label>
+                    <select id="category-template" @bind="newCategory.Template" @bind:after="ApplyCategoryTemplate">
+                        <option value="">Egen kategori</option>
+                        <option value="car">Bil (olja, service, däck, bromsar)</option>
+                        <option value="home">Hem (ytskikt, rum, installationer)</option>
+                    </select>
+                }
 
                 <label for="category-name">Namn</label>
                 <InputText id="category-name" @bind-Value="newCategory.Name" placeholder="@GetCategoryPlaceholder()" maxlength="60" />
@@ -349,7 +362,7 @@
 
                 <div class="modal-actions">
                     <button class="secondary-button" type="button" @onclick="CloseAddCategory">Avbryt</button>
-                    <button class="primary-button" type="submit">Skapa kategori</button>
+                    <button class="primary-button" type="submit">@(editingCategory is null ? "Skapa kategori" : "Spara ändringar")</button>
                 </div>
             </EditForm>
         </section>
@@ -499,6 +512,7 @@
     private static readonly HashSet<string> SupportedIcons = ["car-front", "house", "bike", "trees", "box"];
     private List<Category> categories = [];
     private Category? selectedCategory;
+    private Category? editingCategory;
     private Category? editingCategoryDetails;
     private List<CategoryDetailInput> categoryDetailInputs = [];
     private int selectedCostYear = DateTime.Today.Year;
@@ -788,7 +802,19 @@
 
     private void OpenAddCategory()
     {
+        editingCategory = null;
         newCategory = new NewCategoryInput();
+        isAddCategoryOpen = true;
+    }
+
+    private void OpenEditCategory(Category category)
+    {
+        editingCategory = category;
+        newCategory = new NewCategoryInput
+        {
+            Name = category.Name,
+            Icon = category.Icon
+        };
         isAddCategoryOpen = true;
     }
 
@@ -820,20 +846,63 @@
         _ => "Till exempel Sommarhuset"
     };
 
-    private void CloseAddCategory() => isAddCategoryOpen = false;
-
-    private async Task CreateCategory()
+    private void CloseAddCategory()
     {
-        var category = new Category
-        {
-            Name = newCategory.Name.Trim(),
-            Icon = newCategory.Icon,
-            SubCategories = CreateTemplateSubCategories(newCategory.Template)
-        };
-        categories.Add(category);
-        await LogService.SaveCategoriesAsync(categories);
-        selectedCategory = category;
         isAddCategoryOpen = false;
+        editingCategory = null;
+    }
+
+    private async Task SaveCategory()
+    {
+        Category category;
+        if (editingCategory is null)
+        {
+            category = new Category
+            {
+                Name = newCategory.Name.Trim(),
+                Icon = newCategory.Icon,
+                SubCategories = CreateTemplateSubCategories(newCategory.Template)
+            };
+            categories.Add(category);
+            selectedCategory = category;
+        }
+        else
+        {
+            category = editingCategory;
+            category.Name = newCategory.Name.Trim();
+            category.Icon = newCategory.Icon;
+            category.IsSampleData = false;
+        }
+
+        await LogService.SaveCategoriesAsync(categories);
+        CloseAddCategory();
+    }
+
+    private async Task DeleteCategory(Category category)
+    {
+        if (!categories.Contains(category))
+        {
+            return;
+        }
+
+        var subCategoryCount = category.SubCategories.Count;
+        var logEntryCount = category.SubCategories.Sum(subCategory => subCategory.LogEntries.Count);
+        var detailCount = category.Details.Count;
+        var confirmed = await JS.InvokeAsync<bool>(
+            "confirm",
+            $"Ta bort kategorin ”{category.Name}” och all tillhörande data ({subCategoryCount} underkategorier, {logEntryCount} händelser och {detailCount} uppgifter)? Detta går inte att ångra.");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        categories.Remove(category);
+        if (selectedCategory?.Id == category.Id)
+        {
+            selectedCategory = null;
+        }
+        selectedCostYear = GetMostRecentCostYear(categories);
+        await LogService.SaveCategoriesAsync(categories);
     }
 
     private static List<SubCategory> CreateTemplateSubCategories(string template) => template switch
