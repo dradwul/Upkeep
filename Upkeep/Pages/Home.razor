@@ -86,6 +86,10 @@
                 <h2 id="category-heading">Kategorier</h2>
                 <div class="backup-actions">
                     <button class="text-button" type="button" @onclick="ExportBackup">Exportera backup</button>
+                    @if (HasLogEntries)
+                    {
+                        <button class="text-button" type="button" @onclick="ExportCsv">Exportera CSV</button>
+                    }
                     <InputFile id="backup-file" OnChange="ImportBackup" accept=".json,application/json" />
                     <label class="text-button import-backup-button" for="backup-file">Återställ backup</label>
                     @if (HasSampleData)
@@ -804,6 +808,89 @@
         {
             SetBackupMessage("Kunde inte skapa säkerhetskopian. Försök igen.", true);
         }
+    }
+
+    private async Task ExportCsv()
+    {
+        SetBackupMessage(null);
+        try
+        {
+            var csv = BuildCsvExport();
+            var filename = $"upkeep-loggbok-{DateTime.Now:yyyy-MM-dd}.csv";
+            await JS.InvokeVoidAsync("upkeep.downloadFile", filename, csv, "text/csv;charset=utf-8");
+            SetBackupMessage("CSV-filen laddades ner.");
+        }
+        catch (JSException)
+        {
+            SetBackupMessage("Kunde inte exportera CSV-filen. Försök igen.", true);
+        }
+    }
+
+    private string BuildCsvExport()
+    {
+        var rows = new List<string>
+        {
+            string.Join(";", new[]
+            {
+                "Kategori",
+                "Underkategori",
+                "Grupp",
+                "Datum",
+                "Händelse",
+                "Anteckningar",
+                "Märke",
+                "Modell",
+                "Specifikationer",
+                "Kostnad (kr)",
+                "Mätarställning (km)",
+                "Uppföljningsdatum"
+            }.Select(value => EscapeCsvField(value)))
+        };
+
+        foreach (var category in categories)
+        {
+            foreach (var subCategory in category.SubCategories)
+            {
+                foreach (var entry in subCategory.LogEntries.OrderByDescending(entry => entry.Date))
+                {
+                    var fields = new[]
+                    {
+                        EscapeCsvField(category.Name, protectSpreadsheetFormula: true),
+                        EscapeCsvField(subCategory.Name, protectSpreadsheetFormula: true),
+                        EscapeCsvField(subCategory.GroupName, protectSpreadsheetFormula: true),
+                        EscapeCsvField(entry.Date.ToString("yyyy-MM-dd", SwedishCulture)),
+                        EscapeCsvField(entry.Title, protectSpreadsheetFormula: true),
+                        EscapeCsvField(entry.Notes, protectSpreadsheetFormula: true),
+                        EscapeCsvField(entry.Brand, protectSpreadsheetFormula: true),
+                        EscapeCsvField(entry.Model, protectSpreadsheetFormula: true),
+                        EscapeCsvField(entry.Specifications, protectSpreadsheetFormula: true),
+                        EscapeCsvField(entry.Cost?.ToString("0.##", SwedishCulture)),
+                        EscapeCsvField(entry.Mileage?.ToString(SwedishCulture)),
+                        EscapeCsvField(entry.FollowUpDate?.ToString("yyyy-MM-dd", SwedishCulture))
+                    };
+                    rows.Add(string.Join(";", fields));
+                }
+            }
+        }
+
+        return "\uFEFF" + string.Join("\r\n", rows) + "\r\n";
+    }
+
+    private static string EscapeCsvField(string? value, bool protectSpreadsheetFormula = false)
+    {
+        var field = value ?? string.Empty;
+        // Prefix formula-like text so spreadsheet apps treat it as data.
+        if (protectSpreadsheetFormula && field.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@')
+        {
+            field = "'" + field;
+        }
+
+        if (field.Contains(';') || field.Contains('"') || field.Contains('\r') || field.Contains('\n'))
+        {
+            field = "\"" + field.Replace("\"", "\"\"") + "\"";
+        }
+
+        return field;
     }
 
     private async Task ImportBackup(InputFileChangeEventArgs args)

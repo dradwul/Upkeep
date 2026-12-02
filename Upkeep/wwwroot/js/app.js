@@ -1,6 +1,6 @@
 window.upkeep = {
-    downloadFile(filename, content) {
-        const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+    downloadFile(filename, content, contentType = "application/json;charset=utf-8") {
+        const blob = new Blob([content], { type: contentType });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
