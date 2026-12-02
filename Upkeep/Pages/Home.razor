@@ -136,6 +136,45 @@
             }
         </section>
 
+        @if (HasCostEntries)
+        {
+            var yearlyCosts = GetYearlyCostSummary();
+            <section class="cost-summary-section" aria-labelledby="cost-summary-heading">
+                <div class="section-heading cost-summary-heading">
+                    <h2 id="cost-summary-heading">Kostnader</h2>
+                    <label class="cost-year-select" for="cost-summary-year">
+                        <span>År</span>
+                        <select id="cost-summary-year" @bind="selectedCostYear">
+                            @foreach (var year in GetCostSummaryYears())
+                            {
+                                <option value="@year">@year</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+                <div class="cost-summary-total">
+                    <span>Totalt @selectedCostYear</span>
+                    <strong>@FormatCurrency(yearlyCosts.Sum(summary => summary.Total))</strong>
+                </div>
+                @if (yearlyCosts.Count > 0)
+                {
+                    <ul class="cost-category-list">
+                        @foreach (var summary in yearlyCosts)
+                        {
+                            <li @key="summary.Category.Id">
+                                <span>@summary.Category.Name</span>
+                                <strong>@FormatCurrency(summary.Total)</strong>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="cost-summary-empty">Inga kostnader registrerade för @selectedCostYear.</p>
+                }
+            </section>
+        }
+
         @{
             var reminders = GetReminders();
         }
@@ -393,6 +432,7 @@
     private static readonly HashSet<string> SupportedIcons = ["car-front", "house", "bike", "trees", "box"];
     private List<Category> categories = [];
     private Category? selectedCategory;
+    private int selectedCostYear = DateTime.Today.Year;
     private string searchQuery = string.Empty;
     private NewCategoryInput newCategory = new();
     private NewSubCategoryInput newSubCategory = new();
@@ -412,6 +452,7 @@
     protected override async Task OnInitializedAsync()
     {
         categories = (await LogService.GetCategoriesAsync()).ToList();
+        selectedCostYear = GetMostRecentCostYear(categories);
         selectedCategory = null;
         isLoading = false;
         var storedTheme = await JS.InvokeAsync<string?>("localStorage.getItem", ThemeStorageKey);
@@ -447,6 +488,60 @@
     private bool HasLogEntries => categories.Any(category =>
         category.SubCategories.Any(subCategory => subCategory.LogEntries.Count > 0));
 
+    private bool HasCostEntries => categories.Any(category =>
+        category.SubCategories.Any(subCategory => subCategory.LogEntries.Any(entry => entry.Cost.HasValue)));
+
+    private List<int> GetCostSummaryYears() =>
+        categories
+            .SelectMany(category => category.SubCategories)
+            .SelectMany(subCategory => subCategory.LogEntries)
+            .Where(entry => entry.Cost.HasValue)
+            .Select(entry => entry.Date.Year)
+            .Append(DateTime.Today.Year)
+            .Append(selectedCostYear)
+            .Distinct()
+            .OrderByDescending(year => year)
+            .ToList();
+
+    private List<CategoryCostSummary> GetYearlyCostSummary()
+    {
+        var summaries = new List<CategoryCostSummary>();
+        foreach (var category in categories)
+        {
+            var costs = category.SubCategories
+                .SelectMany(subCategory => subCategory.LogEntries)
+                .Where(entry => entry.Date.Year == selectedCostYear && entry.Cost.HasValue)
+                .Select(entry => entry.Cost!.Value)
+                .ToList();
+            if (costs.Count > 0)
+            {
+                summaries.Add(new CategoryCostSummary(category, costs.Sum()));
+            }
+        }
+
+        return summaries
+            .OrderByDescending(summary => summary.Total)
+            .ThenBy(summary => summary.Category.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    private static int GetMostRecentCostYear(IEnumerable<Category> categories) =>
+        categories
+            .SelectMany(category => category.SubCategories)
+            .SelectMany(subCategory => subCategory.LogEntries)
+            .Where(entry => entry.Cost.HasValue)
+            .Select(entry => entry.Date.Year)
+            .DefaultIfEmpty(DateTime.Today.Year)
+            .Max();
+
+    private static string FormatCurrency(decimal amount) => $"{FormatSwedishNumber(amount, "N2")} kr";
+
+    private static string FormatSwedishNumber(decimal value, string format)
+    {
+        var formatted = value.ToString(format, CultureInfo.InvariantCulture);
+        return formatted.Replace(',', '\u00A0').Replace('.', ',');
+    }
+
     private string GetCategorySummary(Category category)
     {
         var subCategoryCount = category.SubCategories.Count;
@@ -473,11 +568,11 @@
         }
         if (entry.Cost.HasValue)
         {
-            details.Add($"{entry.Cost.Value.ToString("N0", SwedishCulture)} kr");
+            details.Add($"{FormatSwedishNumber(entry.Cost.Value, "N0")} kr");
         }
         if (entry.Mileage.HasValue)
         {
-            details.Add($"{entry.Mileage.Value.ToString("N0", SwedishCulture)} km");
+            details.Add($"{FormatSwedishNumber(entry.Mileage.Value, "N0")} km");
         }
         return string.Join(" · ", details);
     }
@@ -742,6 +837,10 @@
         editingLogEntry.Model = string.IsNullOrWhiteSpace(newLogEntry.Model) ? null : newLogEntry.Model.Trim();
         editingLogEntry.Specifications = string.IsNullOrWhiteSpace(newLogEntry.Specifications) ? null : newLogEntry.Specifications.Trim();
         editingLogEntry.IsSampleData = false;
+        if (newLogEntry.Cost.HasValue)
+        {
+            selectedCostYear = newLogEntry.Date.Year;
+        }
         if (completingReminder is not null)
         {
             completingReminder.FollowUpDate = null;
@@ -864,8 +963,8 @@
                         EscapeCsvField(entry.Brand, protectSpreadsheetFormula: true),
                         EscapeCsvField(entry.Model, protectSpreadsheetFormula: true),
                         EscapeCsvField(entry.Specifications, protectSpreadsheetFormula: true),
-                        EscapeCsvField(entry.Cost?.ToString("0.##", SwedishCulture)),
-                        EscapeCsvField(entry.Mileage?.ToString(SwedishCulture)),
+                        EscapeCsvField(entry.Cost.HasValue ? FormatSwedishNumber(entry.Cost.Value, "0.##") : null),
+                        EscapeCsvField(entry.Mileage.HasValue ? FormatSwedishNumber(entry.Mileage.Value, "0") : null),
                         EscapeCsvField(entry.FollowUpDate?.ToString("yyyy-MM-dd", SwedishCulture))
                     };
                     rows.Add(string.Join(";", fields));
@@ -914,6 +1013,7 @@
 
             await LogService.SaveCategoriesAsync(backup!.Categories);
             categories = backup.Categories;
+            selectedCostYear = GetMostRecentCostYear(categories);
             selectedCategory = null;
             SetBackupMessage("Säkerhetskopian återställdes.");
         }
@@ -1105,4 +1205,6 @@
     private sealed record MaintenanceReminder(Category Category, SubCategory SubCategory, LogEntry Entry);
 
     private sealed record SearchResult(Category Category, SubCategory SubCategory, LogEntry Entry);
+
+    private sealed record CategoryCostSummary(Category Category, decimal Total);
 }

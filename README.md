@@ -19,6 +19,8 @@ Log entries can optionally include a follow-up date. Overdue items and items due
 
 When log entries exist, the dashboard also provides a search across entry titles, notes, brands, models, specifications, and their category or subcategory names. Selecting a result opens its category.
 
+When costs have been recorded, the dashboard shows annual totals by category. The year selector includes years with recorded costs and the current year.
+
 See [CHANGELOG.md](CHANGELOG.md) for feature history and release notes.
 
 Run locally with `dotnet run --project Upkeep/Upkeep.csproj`.
