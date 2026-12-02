@@ -81,6 +81,32 @@
             }
         </section>
 
+        @{
+            var reminders = GetReminders();
+        }
+        @if (reminders.Count > 0)
+        {
+            <section class="reminders-section" aria-labelledby="reminders-heading">
+                <div class="section-heading">
+                    <h2 id="reminders-heading">Att följa upp</h2>
+                </div>
+                <div class="reminder-list">
+                    @foreach (var reminder in reminders)
+                    {
+                        <button class="reminder-item" type="button" @onclick="() => SelectCategory(reminder.Category)">
+                            <span class="reminder-copy">
+                                <span class="reminder-title">@reminder.Entry.Title</span>
+                                <span class="reminder-location">@reminder.Category.Name · @reminder.SubCategory.Name</span>
+                            </span>
+                            <span class="reminder-date @(reminder.Entry.FollowUpDate < DateOnly.FromDateTime(DateTime.Today) ? "is-overdue" : "")">
+                                @GetReminderStatus(reminder.Entry.FollowUpDate!.Value)
+                            </span>
+                        </button>
+                    }
+                </div>
+            </section>
+        }
+
         @if (selectedCategory is not null)
         {
             <section class="details-section" aria-labelledby="details-heading">
@@ -146,6 +172,10 @@
                                                         @if (GetEntryDetails(entry) is { Length: > 0 } details)
                                                         {
                                                             <p class="log-entry-meta">@details</p>
+                                                        }
+                                                        @if (entry.FollowUpDate.HasValue)
+                                                        {
+                                                            <p class="follow-up-date">Följ upp: @entry.FollowUpDate.Value.ToString("yyyy-MM-dd", SwedishCulture)</p>
                                                         }
                                                     </div>
                                                     <div class="log-entry-actions">
@@ -253,6 +283,9 @@
                 <DataAnnotationsValidator />
                 <label for="entry-date">Datum</label>
                 <InputDate id="entry-date" @bind-Value="newLogEntry.Date" />
+
+                <label for="entry-follow-up-date">Följ upp (valfritt)</label>
+                <InputDate id="entry-follow-up-date" @bind-Value="newLogEntry.FollowUpDate" />
 
                 <label for="entry-title">Händelse</label>
                 <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="Till exempel Taket omlagt" maxlength="100" />
@@ -383,6 +416,36 @@
             details.Add($"{entry.Mileage.Value.ToString("N0", SwedishCulture)} km");
         }
         return string.Join(" · ", details);
+    }
+
+    private List<MaintenanceReminder> GetReminders()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var lastReminderDate = today.AddDays(30);
+        return categories
+            .SelectMany(category => category.SubCategories.SelectMany(subCategory =>
+                subCategory.LogEntries
+                    .Where(entry => entry.FollowUpDate.HasValue && entry.FollowUpDate.Value <= lastReminderDate)
+                    .Select(entry => new MaintenanceReminder(category, subCategory, entry))))
+            .OrderBy(reminder => reminder.Entry.FollowUpDate)
+            .ToList();
+    }
+
+    private static string GetReminderStatus(DateOnly date)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (date < today)
+        {
+            return $"Försenad · {date.ToString("yyyy-MM-dd", SwedishCulture)}";
+        }
+        if (date == today)
+        {
+            return "Idag";
+        }
+
+        var daysUntil = date.DayNumber - today.DayNumber;
+        var relativeDate = daysUntil == 1 ? "Imorgon" : $"Om {daysUntil} dagar";
+        return $"{relativeDate} · {date.ToString("yyyy-MM-dd", SwedishCulture)}";
     }
 
     private void OpenAddCategory()
@@ -522,6 +585,7 @@
         newLogEntry = new NewLogEntryInput
         {
             Date = entry.Date,
+            FollowUpDate = entry.FollowUpDate,
             Title = entry.Title,
             Notes = entry.Notes,
             Brand = entry.Brand ?? string.Empty,
@@ -555,6 +619,7 @@
         }
 
         editingLogEntry.Date = newLogEntry.Date;
+        editingLogEntry.FollowUpDate = newLogEntry.FollowUpDate;
         editingLogEntry.Title = newLogEntry.Title.Trim();
         editingLogEntry.Notes = newLogEntry.Notes.Trim();
         editingLogEntry.Cost = newLogEntry.Cost;
@@ -811,6 +876,8 @@
     {
         public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
+        public DateOnly? FollowUpDate { get; set; }
+
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Skriv vad som gjordes.")]
         [System.ComponentModel.DataAnnotations.StringLength(100, ErrorMessage = "Händelsen får vara högst 100 tecken.")]
         public string Title { get; set; } = string.Empty;
@@ -833,4 +900,6 @@
         [System.ComponentModel.DataAnnotations.Range(0, 10000000, ErrorMessage = "Ange ett giltigt mätarvärde.")]
         public int? Mileage { get; set; }
     }
+
+    private sealed record MaintenanceReminder(Category Category, SubCategory SubCategory, LogEntry Entry);
 }

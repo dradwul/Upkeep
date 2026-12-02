@@ -6,6 +6,8 @@ public sealed class LogEntry
 
     public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
+    public DateOnly? FollowUpDate { get; set; }
+
     public string Title { get; set; } = string.Empty;
 
     public bool? IsSampleData { get; set; }
