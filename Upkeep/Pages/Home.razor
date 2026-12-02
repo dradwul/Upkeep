@@ -315,6 +315,17 @@
                                                         {
                                                             <p class="follow-up-date">Följ upp: @entry.FollowUpDate.Value.ToString("yyyy-MM-dd", SwedishCulture)</p>
                                                         }
+                                                        @if (entry.Photos.Count > 0)
+                                                        {
+                                                            <div class="log-photo-grid" aria-label="Fotobilagor">
+                                                                @foreach (var photo in entry.Photos)
+                                                                {
+                                                                    <a href="@photo.DataUrl" target="_blank" rel="noopener" aria-label="Visa foto @photo.FileName">
+                                                                        <img src="@photo.DataUrl" alt="@photo.FileName" loading="lazy" />
+                                                                    </a>
+                                                                }
+                                                            </div>
+                                                        }
                                                     </div>
                                                     <div class="log-entry-actions">
                                                         <button class="text-button row-action" type="button" aria-label="Redigera händelse @entry.Title" @onclick="() => OpenEditLogEntry(subCategory, entry)">
@@ -504,6 +515,35 @@
                     </div>
                 </div>
 
+                <div class="photo-upload">
+                    <label for="entry-photos">Foton (valfritt)</label>
+                    <InputFile id="entry-photos" OnChange="AddLogPhotos" accept="image/jpeg,image/png,image/webp" multiple />
+                    <p class="photo-upload-help">Upp till @MaxPhotosPerEntry foton. Bilder skalas ned; lagringsgränsen är 2 MB totalt.</p>
+                    @if (newLogEntry.Photos.Count > 0)
+                    {
+                        <div class="photo-preview-list">
+                            @foreach (var photo in newLogEntry.Photos)
+                            {
+                                <div class="photo-preview" @key="photo.Id">
+                                    <img src="@photo.DataUrl" alt="@photo.FileName" />
+                                    <span>@photo.FileName</span>
+                                    <button class="text-button row-action delete-action" type="button" aria-label="Ta bort foto @photo.FileName" @onclick="() => RemoveLogPhoto(photo)">
+                                        <i data-lucide="trash-2" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(photoError))
+                    {
+                        <p class="photo-upload-error" role="alert">@photoError</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(logEntryError))
+                    {
+                        <p class="photo-upload-error" role="alert">@logEntryError</p>
+                    }
+                </div>
+
                 <div class="modal-actions">
                     <button class="secondary-button" type="button" @onclick="CloseAddLogEntry">Avbryt</button>
                     <button class="primary-button" type="submit">@(completingReminder is not null ? "Spara och avsluta" : editingLogEntry is null ? "Spara händelse" : "Spara ändringar")</button>
@@ -522,6 +562,11 @@
     };
     private const long MaxBackupSize = 5 * 1024 * 1024;
     private const int MaxCategoryDetails = 30;
+    private const int MaxPhotosPerEntry = 3;
+    private const long MaxPhotoUploadSize = 12 * 1024 * 1024;
+    private const int MaxPhotoDataUrlLength = 512 * 1024;
+    private const int MaxTotalPhotoDataUrlLength = 2 * 1024 * 1024;
+    private static readonly HashSet<string> SupportedPhotoTypes = ["image/jpeg", "image/png", "image/webp"];
     private static readonly HashSet<string> SupportedIcons = ["car-front", "house", "bike", "trees", "box"];
     private List<Category> categories = [];
     private Category? selectedCategory;
@@ -546,6 +591,8 @@
     private bool isAddLogEntryOpen;
     private bool isEditCategoryDetailsOpen;
     private string? categoryDetailsError;
+    private string? photoError;
+    private string? logEntryError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -1029,6 +1076,8 @@
         editingLogEntry = null;
         completingReminder = null;
         newLogEntry = new NewLogEntryInput();
+        photoError = null;
+        logEntryError = null;
         isAddLogEntryOpen = true;
     }
 
@@ -1043,6 +1092,8 @@
             Date = DateOnly.FromDateTime(DateTime.Today),
             Title = reminder.Entry.Title
         };
+        photoError = null;
+        logEntryError = null;
         isAddLogEntryOpen = true;
     }
 
@@ -1061,10 +1112,116 @@
             Model = entry.Model ?? string.Empty,
             Specifications = entry.Specifications ?? string.Empty,
             Cost = entry.Cost,
-            Mileage = entry.Mileage
+            Mileage = entry.Mileage,
+            Photos = entry.Photos.Select(CloneLogPhoto).ToList()
         };
+        photoError = null;
+        logEntryError = null;
         isAddLogEntryOpen = true;
     }
+
+    private async Task AddLogPhotos(InputFileChangeEventArgs args)
+    {
+        photoError = null;
+        var remainingSlots = MaxPhotosPerEntry - newLogEntry.Photos.Count;
+        if (args.FileCount > remainingSlots)
+        {
+            photoError = $"Du kan lägga till högst {MaxPhotosPerEntry} foton per händelse.";
+            return;
+        }
+
+        foreach (var file in args.GetMultipleFiles(MaxPhotosPerEntry))
+        {
+            if (!SupportedPhotoTypes.Contains(file.ContentType))
+            {
+                photoError = "Välj en JPEG-, PNG- eller WebP-bild.";
+                return;
+            }
+            if (file.Size > MaxPhotoUploadSize)
+            {
+                photoError = "Bilden är för stor att läsa. Välj en bild under 12 MB.";
+                return;
+            }
+
+            try
+            {
+                await using var stream = file.OpenReadStream(MaxPhotoUploadSize);
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
+                var resizedDataUrl = await JS.InvokeAsync<string>(
+                    "upkeep.resizePhoto",
+                    buffer.ToArray(),
+                    file.ContentType);
+
+                if (!resizedDataUrl.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal) ||
+                    resizedDataUrl.Length > MaxPhotoDataUrlLength)
+                {
+                    photoError = "Bilden kunde inte minskas till en lagom storlek. Prova en annan bild.";
+                    return;
+                }
+
+                var totalPhotoLength = GetStoredPhotoDataUrlLengthExcludingEditingEntry() +
+                    newLogEntry.Photos.Sum(photo => photo.DataUrl.Length) +
+                    resizedDataUrl.Length;
+                if (totalPhotoLength > MaxTotalPhotoDataUrlLength)
+                {
+                    photoError = "Fotona använder för mycket lagringsutrymme. Ta bort ett foto innan du lägger till fler.";
+                    return;
+                }
+
+                newLogEntry.Photos.Add(new LogPhoto
+                {
+                    FileName = GetPhotoFileName(file.Name),
+                    ContentType = "image/jpeg",
+                    DataUrl = resizedDataUrl
+                });
+            }
+            catch (IOException)
+            {
+                photoError = "Bilden kunde inte läsas. Försök igen med en annan fil.";
+                return;
+            }
+            catch (JSException)
+            {
+                photoError = "Bilden kunde inte bearbetas i webbläsaren. Försök med en annan bild.";
+                return;
+            }
+        }
+    }
+
+    private void RemoveLogPhoto(LogPhoto photo)
+    {
+        newLogEntry.Photos.Remove(photo);
+        photoError = null;
+    }
+
+    private int GetStoredPhotoDataUrlLengthExcludingEditingEntry() =>
+        categories
+            .SelectMany(category => category.SubCategories)
+            .SelectMany(subCategory => subCategory.LogEntries)
+            .Where(entry => editingLogEntry is null || entry.Id != editingLogEntry.Id)
+            .SelectMany(entry => entry.Photos)
+            .Sum(photo => photo.DataUrl.Length);
+
+    private static string GetPhotoFileName(string originalName)
+    {
+        var name = Path.GetFileNameWithoutExtension(originalName);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "foto.jpg";
+        }
+
+        var safeName = name.Replace('/', '_').Replace('\\', '_').Trim();
+        return $"{safeName[..Math.Min(safeName.Length, 115)]}.jpg";
+    }
+
+    private static LogPhoto CloneLogPhoto(LogPhoto photo) => new()
+    {
+        Id = photo.Id,
+        FileName = photo.FileName,
+        ContentType = photo.ContentType,
+        DataUrl = photo.DataUrl
+    };
 
     private void CloseAddLogEntry()
     {
@@ -1072,6 +1229,8 @@
         targetSubCategory = null;
         editingLogEntry = null;
         completingReminder = null;
+        photoError = null;
+        logEntryError = null;
     }
 
     private async Task CreateLogEntry()
@@ -1081,23 +1240,30 @@
             return;
         }
 
-        if (editingLogEntry is null)
+        var isNewEntry = editingLogEntry is null;
+        var originalEntry = editingLogEntry is null ? null : CloneLogEntry(editingLogEntry);
+        var originalSampleMarker = targetSubCategory.IsSampleData;
+        var originalFollowUpDate = completingReminder?.FollowUpDate;
+        var originalCostYear = selectedCostYear;
+        var entry = editingLogEntry ?? new LogEntry();
+        if (isNewEntry)
         {
             targetSubCategory.IsSampleData = false;
-            editingLogEntry = new LogEntry();
-            targetSubCategory.LogEntries.Add(editingLogEntry);
+            editingLogEntry = entry;
+            targetSubCategory.LogEntries.Add(entry);
         }
 
-        editingLogEntry.Date = newLogEntry.Date;
-        editingLogEntry.FollowUpDate = newLogEntry.FollowUpDate;
-        editingLogEntry.Title = newLogEntry.Title.Trim();
-        editingLogEntry.Notes = newLogEntry.Notes.Trim();
-        editingLogEntry.Cost = newLogEntry.Cost;
-        editingLogEntry.Mileage = newLogEntry.Mileage;
-        editingLogEntry.Brand = string.IsNullOrWhiteSpace(newLogEntry.Brand) ? null : newLogEntry.Brand.Trim();
-        editingLogEntry.Model = string.IsNullOrWhiteSpace(newLogEntry.Model) ? null : newLogEntry.Model.Trim();
-        editingLogEntry.Specifications = string.IsNullOrWhiteSpace(newLogEntry.Specifications) ? null : newLogEntry.Specifications.Trim();
-        editingLogEntry.IsSampleData = false;
+        entry.Date = newLogEntry.Date;
+        entry.FollowUpDate = newLogEntry.FollowUpDate;
+        entry.Title = newLogEntry.Title.Trim();
+        entry.Notes = newLogEntry.Notes.Trim();
+        entry.Cost = newLogEntry.Cost;
+        entry.Mileage = newLogEntry.Mileage;
+        entry.Brand = string.IsNullOrWhiteSpace(newLogEntry.Brand) ? null : newLogEntry.Brand.Trim();
+        entry.Model = string.IsNullOrWhiteSpace(newLogEntry.Model) ? null : newLogEntry.Model.Trim();
+        entry.Specifications = string.IsNullOrWhiteSpace(newLogEntry.Specifications) ? null : newLogEntry.Specifications.Trim();
+        entry.Photos = newLogEntry.Photos.Select(CloneLogPhoto).ToList();
+        entry.IsSampleData = false;
         if (newLogEntry.Cost.HasValue)
         {
             selectedCostYear = newLogEntry.Date.Year;
@@ -1106,8 +1272,62 @@
         {
             completingReminder.FollowUpDate = null;
         }
-        await LogService.SaveCategoriesAsync(categories);
+        try
+        {
+            await LogService.SaveCategoriesAsync(categories);
+        }
+        catch (JSException)
+        {
+            if (isNewEntry)
+            {
+                targetSubCategory.LogEntries.Remove(entry);
+                targetSubCategory.IsSampleData = originalSampleMarker;
+                editingLogEntry = null;
+            }
+            else if (originalEntry is not null)
+            {
+                CopyLogEntryValues(originalEntry, entry);
+            }
+            if (completingReminder is not null)
+            {
+                completingReminder.FollowUpDate = originalFollowUpDate;
+            }
+            selectedCostYear = originalCostYear;
+            logEntryError = "Händelsen kunde inte sparas. Lagringsutrymmet kan vara fullt; ta bort foton eller exportera en backup.";
+            return;
+        }
         CloseAddLogEntry();
+    }
+
+    private static LogEntry CloneLogEntry(LogEntry entry) => new()
+    {
+        Id = entry.Id,
+        Date = entry.Date,
+        FollowUpDate = entry.FollowUpDate,
+        Title = entry.Title,
+        IsSampleData = entry.IsSampleData,
+        Notes = entry.Notes,
+        Brand = entry.Brand,
+        Model = entry.Model,
+        Specifications = entry.Specifications,
+        Cost = entry.Cost,
+        Mileage = entry.Mileage,
+        Photos = entry.Photos.Select(CloneLogPhoto).ToList()
+    };
+
+    private static void CopyLogEntryValues(LogEntry source, LogEntry destination)
+    {
+        destination.Date = source.Date;
+        destination.FollowUpDate = source.FollowUpDate;
+        destination.Title = source.Title;
+        destination.IsSampleData = source.IsSampleData;
+        destination.Notes = source.Notes;
+        destination.Brand = source.Brand;
+        destination.Model = source.Model;
+        destination.Specifications = source.Specifications;
+        destination.Cost = source.Cost;
+        destination.Mileage = source.Mileage;
+        destination.Photos = source.Photos.Select(CloneLogPhoto).ToList();
     }
 
     private async Task DeleteLogEntry(SubCategory subCategory, LogEntry entry)
@@ -1319,6 +1539,7 @@
 
         var subCategoryCount = 0;
         var logEntryCount = 0;
+        var totalPhotoDataUrlLength = 0;
         foreach (var category in backup.Categories)
         {
             if (category is null || string.IsNullOrWhiteSpace(category.Name) || category.Name.Length > 60)
@@ -1369,6 +1590,36 @@
                     {
                         throw new InvalidDataException($"En händelse i ”{subCategory.Name}” innehåller ogiltiga uppgifter.");
                     }
+
+                    if (entry.Photos is null || entry.Photos.Count > MaxPhotosPerEntry)
+                    {
+                        throw new InvalidDataException($"Händelsen ”{entry.Title}” innehåller för många foton eller saknar foton.");
+                    }
+                    var photoIds = new HashSet<Guid>();
+                    foreach (var photo in entry.Photos)
+                    {
+                        if (photo is null || photo.Id == Guid.Empty || !photoIds.Add(photo.Id) ||
+                            string.IsNullOrWhiteSpace(photo.FileName) || photo.FileName.Length > 120 ||
+                            photo.ContentType != "image/jpeg" ||
+                            string.IsNullOrEmpty(photo.DataUrl) ||
+                            !photo.DataUrl.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal) ||
+                            photo.DataUrl.Length > MaxPhotoDataUrlLength)
+                        {
+                            throw new InvalidDataException($"Händelsen ”{entry.Title}” innehåller ett ogiltigt foto.");
+                        }
+
+                        var base64 = photo.DataUrl["data:image/jpeg;base64,".Length..];
+                        var decoded = new byte[base64.Length / 4 * 3];
+                        if (!Convert.TryFromBase64String(base64, decoded, out var bytesWritten) || bytesWritten == 0)
+                        {
+                            throw new InvalidDataException($"Händelsen ”{entry.Title}” innehåller ett ogiltigt foto.");
+                        }
+                        totalPhotoDataUrlLength += photo.DataUrl.Length;
+                        if (totalPhotoDataUrlLength > MaxTotalPhotoDataUrlLength)
+                        {
+                            throw new InvalidDataException("Säkerhetskopian innehåller för mycket bilddata.");
+                        }
+                    }
                 }
             }
         }
@@ -1376,6 +1627,10 @@
         if (subCategoryCount > 2000 || logEntryCount > 20000)
         {
             throw new InvalidDataException("Säkerhetskopian innehåller för många underkategorier eller händelser.");
+        }
+        if (totalPhotoDataUrlLength > MaxTotalPhotoDataUrlLength)
+        {
+            throw new InvalidDataException("Säkerhetskopian innehåller för mycket bilddata.");
         }
     }
 
@@ -1494,6 +1749,8 @@
 
         [System.ComponentModel.DataAnnotations.Range(0, 10000000, ErrorMessage = "Ange ett giltigt mätarvärde.")]
         public int? Mileage { get; set; }
+
+        public List<LogPhoto> Photos { get; set; } = [];
     }
 
     private sealed record MaintenanceReminder(Category Category, SubCategory SubCategory, LogEntry Entry);

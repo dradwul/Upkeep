@@ -23,4 +23,6 @@ public sealed class LogEntry
     public decimal? Cost { get; set; }
 
     public int? Mileage { get; set; }
+
+    public List<LogPhoto> Photos { get; set; } = [];
 }
