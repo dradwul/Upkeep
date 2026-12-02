@@ -212,9 +212,26 @@
                     <h2 id="details-heading">@selectedCategory.Name</h2>
                     <div class="details-actions">
                         <button class="secondary-button" type="button" @onclick="OpenAddSubCategory">Ny underkategori</button>
+                        <button class="text-button" type="button" aria-label="Redigera uppgifter för @selectedCategory.Name" @onclick="() => OpenEditCategoryDetails(selectedCategory)">
+                            Uppgifter
+                        </button>
                         <button class="text-button" type="button" @onclick="() => selectedCategory = null">Stäng</button>
                     </div>
                 </div>
+                @if (selectedCategory.Details.Any(detail =>
+                    !string.IsNullOrWhiteSpace(detail.Label) && !string.IsNullOrWhiteSpace(detail.Value)))
+                {
+                    <dl class="category-profile">
+                        @foreach (var detail in selectedCategory.Details.Where(detail =>
+                            !string.IsNullOrWhiteSpace(detail.Label) && !string.IsNullOrWhiteSpace(detail.Value)))
+                        {
+                            <div @key="detail.Id">
+                                <dt>@detail.Label</dt>
+                                <dd>@detail.Value</dd>
+                            </div>
+                        }
+                    </dl>
+                }
                 @if (selectedCategory.SubCategories.Count == 0)
                 {
                     <div class="detail-empty">
@@ -339,6 +356,55 @@
     </div>
 }
 
+@if (isEditCategoryDetailsOpen && editingCategoryDetails is not null)
+{
+    <div class="modal-backdrop" @onclick="CloseEditCategoryDetails" @onkeydown="HandleModalKeyDown">
+        <section class="category-modal" role="dialog" aria-modal="true" aria-labelledby="category-details-heading" @onclick:stopPropagation="true">
+            <div class="modal-heading">
+                <h2 id="category-details-heading">Uppgifter · @editingCategoryDetails.Name</h2>
+                <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseEditCategoryDetails">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <p class="category-details-help">Lägg bara till sådant som passar kategorin, till exempel märke, modell, registreringsnummer eller byggår.</p>
+            @if (categoryDetailInputs.Count == 0)
+            {
+                <p class="category-details-empty">Inga uppgifter tillagda.</p>
+            }
+            <div class="category-detail-list">
+                @foreach (var detail in categoryDetailInputs)
+                {
+                    <div class="category-detail-row" @key="detail.Id">
+                        <div>
+                            <label for="@($"category-detail-label-{detail.Id}")">Uppgift</label>
+                            <InputText id="@($"category-detail-label-{detail.Id}")" @bind-Value="detail.Label" placeholder="Till exempel Modell" maxlength="50" />
+                        </div>
+                        <div>
+                            <label for="@($"category-detail-value-{detail.Id}")">Värde</label>
+                            <InputText id="@($"category-detail-value-{detail.Id}")" @bind-Value="detail.Value" placeholder="Ange värde" maxlength="300" />
+                        </div>
+                        <button class="text-button row-action delete-action" type="button" aria-label="Ta bort uppgift @detail.Label" @onclick="() => RemoveCategoryDetail(detail)">
+                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(categoryDetailsError))
+            {
+                <p class="category-details-error" role="alert">@categoryDetailsError</p>
+            }
+            <button class="text-button add-category-detail" type="button" @onclick="AddCategoryDetail" disabled="@(categoryDetailInputs.Count >= MaxCategoryDetails)">
+                <i data-lucide="plus" aria-hidden="true"></i>
+                Lägg till uppgift
+            </button>
+            <div class="modal-actions">
+                <button class="secondary-button" type="button" @onclick="CloseEditCategoryDetails">Avbryt</button>
+                <button class="primary-button" type="button" @onclick="SaveCategoryDetails">Spara uppgifter</button>
+            </div>
+        </section>
+    </div>
+}
+
 @if (isAddSubCategoryOpen && selectedCategory is not null)
 {
     <div class="modal-backdrop" @onclick="CloseAddSubCategory" @onkeydown="HandleModalKeyDown">
@@ -429,9 +495,12 @@
         WriteIndented = true
     };
     private const long MaxBackupSize = 5 * 1024 * 1024;
+    private const int MaxCategoryDetails = 30;
     private static readonly HashSet<string> SupportedIcons = ["car-front", "house", "bike", "trees", "box"];
     private List<Category> categories = [];
     private Category? selectedCategory;
+    private Category? editingCategoryDetails;
+    private List<CategoryDetailInput> categoryDetailInputs = [];
     private int selectedCostYear = DateTime.Today.Year;
     private string searchQuery = string.Empty;
     private NewCategoryInput newCategory = new();
@@ -448,6 +517,8 @@
     private bool isAddCategoryOpen;
     private bool isAddSubCategoryOpen;
     private bool isAddLogEntryOpen;
+    private bool isEditCategoryDetailsOpen;
+    private string? categoryDetailsError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -478,6 +549,81 @@
     }
 
     private void SelectCategory(Category category) => selectedCategory = category;
+
+    private void OpenEditCategoryDetails(Category category)
+    {
+        editingCategoryDetails = category;
+        categoryDetailInputs = category.Details
+            .Select(detail => new CategoryDetailInput
+            {
+                Id = detail.Id,
+                Label = detail.Label,
+                Value = detail.Value
+            })
+            .ToList();
+        categoryDetailsError = null;
+        isEditCategoryDetailsOpen = true;
+    }
+
+    private void AddCategoryDetail()
+    {
+        if (categoryDetailInputs.Count < MaxCategoryDetails)
+        {
+            categoryDetailInputs.Add(new CategoryDetailInput());
+            categoryDetailsError = null;
+        }
+    }
+
+    private void RemoveCategoryDetail(CategoryDetailInput detail)
+    {
+        categoryDetailInputs.Remove(detail);
+        categoryDetailsError = null;
+    }
+
+    private void CloseEditCategoryDetails()
+    {
+        isEditCategoryDetailsOpen = false;
+        editingCategoryDetails = null;
+        categoryDetailInputs = [];
+        categoryDetailsError = null;
+    }
+
+    private async Task SaveCategoryDetails()
+    {
+        if (editingCategoryDetails is null)
+        {
+            return;
+        }
+
+        if (categoryDetailInputs.Count > MaxCategoryDetails ||
+            categoryDetailInputs.Any(detail => detail.Label.Length > 50 || detail.Value.Length > 300))
+        {
+            categoryDetailsError = "Uppgifterna överskrider tillåten längd.";
+            return;
+        }
+
+        var populatedDetails = categoryDetailInputs
+            .Where(detail => !string.IsNullOrWhiteSpace(detail.Label) || !string.IsNullOrWhiteSpace(detail.Value))
+            .ToList();
+        if (populatedDetails.Any(detail =>
+            string.IsNullOrWhiteSpace(detail.Label) || string.IsNullOrWhiteSpace(detail.Value)))
+        {
+            categoryDetailsError = "Fyll i både uppgift och värde, eller ta bort den tomma raden.";
+            return;
+        }
+
+        editingCategoryDetails.Details = populatedDetails
+            .Select(detail => new CategoryDetail
+            {
+                Id = detail.Id,
+                Label = detail.Label.Trim(),
+                Value = detail.Value.Trim()
+            })
+            .ToList();
+        editingCategoryDetails.IsSampleData = false;
+        await LogService.SaveCategoriesAsync(categories);
+        CloseEditCategoryDetails();
+    }
 
     private bool HasSampleData => categories.Any(category =>
         category.IsSampleData ||
@@ -932,6 +1078,7 @@
             string.Join(";", new[]
             {
                 "Kategori",
+                "Tillgångsuppgifter",
                 "Underkategori",
                 "Grupp",
                 "Datum",
@@ -955,6 +1102,11 @@
                     var fields = new[]
                     {
                         EscapeCsvField(category.Name, protectSpreadsheetFormula: true),
+                        EscapeCsvField(
+                            string.Join(" | ", category.Details
+                                .Where(detail => !string.IsNullOrWhiteSpace(detail.Label) && !string.IsNullOrWhiteSpace(detail.Value))
+                                .Select(detail => $"{detail.Label}: {detail.Value}")),
+                            protectSpreadsheetFormula: true),
                         EscapeCsvField(subCategory.Name, protectSpreadsheetFormula: true),
                         EscapeCsvField(subCategory.GroupName, protectSpreadsheetFormula: true),
                         EscapeCsvField(entry.Date.ToString("yyyy-MM-dd", SwedishCulture)),
@@ -1062,6 +1214,20 @@
             {
                 throw new InvalidDataException($"Kategorin ”{category.Name}” har en ikon som inte stöds.");
             }
+            if (category.Details is null || category.Details.Count > MaxCategoryDetails)
+            {
+                throw new InvalidDataException($"Kategorin ”{category.Name}” innehåller för många uppgifter eller saknar uppgifter.");
+            }
+            var detailIds = new HashSet<Guid>();
+            foreach (var detail in category.Details)
+            {
+                if (detail is null || detail.Id == Guid.Empty || !detailIds.Add(detail.Id) ||
+                    string.IsNullOrWhiteSpace(detail.Label) || detail.Label.Length > 50 ||
+                    string.IsNullOrWhiteSpace(detail.Value) || detail.Value.Length > 300)
+                {
+                    throw new InvalidDataException($"Kategorin ”{category.Name}” innehåller ogiltiga uppgifter.");
+                }
+            }
             if (category.SubCategories is null)
             {
                 throw new InvalidDataException($"Kategorin ”{category.Name}” saknar underkategorier.");
@@ -1135,7 +1301,11 @@
     {
         if (args.Key == "Escape")
         {
-            if (isAddLogEntryOpen)
+            if (isEditCategoryDetailsOpen)
+            {
+                CloseEditCategoryDetails();
+            }
+            else if (isAddLogEntryOpen)
             {
                 CloseAddLogEntry();
             }
@@ -1161,6 +1331,15 @@
         public string SuggestedName { get; set; } = string.Empty;
 
         public string Icon { get; set; } = "box";
+    }
+
+    private sealed class CategoryDetailInput
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        public string Label { get; set; } = string.Empty;
+
+        public string Value { get; set; } = string.Empty;
     }
 
     private sealed class NewSubCategoryInput

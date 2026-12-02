@@ -10,5 +10,7 @@ public sealed class Category
 
     public bool IsSampleData { get; set; }
 
+    public List<CategoryDetail> Details { get; set; } = [];
+
     public List<SubCategory> SubCategories { get; set; } = [];
 }

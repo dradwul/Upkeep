@@ -6,14 +6,14 @@ A Swedish-first personal maintenance and asset logbook built as a Blazor WebAsse
 
 ```text
 Upkeep/
-  Models/       Category, SubCategory, and LogEntry domain models
+  Models/       Category, CategoryDetail, SubCategory, and LogEntry domain models
   Pages/        Dashboard and routed pages
   Services/     ILogService and browser local-storage implementation
   Layout/       Shared application layout
   wwwroot/      App shell, theme styles, icons, and PWA assets
 ```
 
-The dashboard seeds Swedish car and home examples on first launch. Category templates create common subcategories (such as oil changes, service, and grouped home surfaces), and each subcategory can store dated maintenance events. Events and subcategories can be edited or deleted. Data is stored in browser local storage; use **Exportera CSV** for a semicolon-delimited spreadsheet with Swedish column names and maintenance details, or use **Exportera backup** to download a JSON copy and **Återställ backup** to validate and restore one. Restoring replaces the current data after confirmation.
+The dashboard seeds Swedish car and home examples on first launch. Category templates create common subcategories (such as oil changes, service, and grouped home surfaces), and each subcategory can store dated maintenance events. Each category can also have optional, user-defined label/value details such as a model or construction year; only details you add are shown. Events, subcategories, and category details can be edited or deleted. Data is stored in browser local storage; use **Exportera CSV** for a semicolon-delimited spreadsheet with Swedish column names, maintenance details, and category details, or use **Exportera backup** to download a JSON copy and **Återställ backup** to validate and restore one. Older JSON backups remain supported. Restoring replaces the current data after confirmation.
 
 Log entries can optionally include a follow-up date. Overdue items and items due within 30 days appear in the dashboard's **Att följa upp** list. From a reminder, you can open its category or register the maintenance as completed; saving the new log entry clears the old reminder while preserving its history. These reminders are shown when the app is open and do not send push notifications.
 

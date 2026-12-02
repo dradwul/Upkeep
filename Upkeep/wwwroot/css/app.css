@@ -744,6 +744,32 @@ a {
     font-size: 12px;
 }
 
+.category-profile {
+    margin: 14px 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px;
+}
+
+.category-profile > div {
+    min-width: 0;
+    padding: 11px 13px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+}
+
+.category-profile dt {
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
+.category-profile dd {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+
 .add-log-button {
     flex: 0 0 auto;
 }
@@ -906,6 +932,60 @@ a {
     gap: 8px;
 }
 
+.category-details-help,
+.category-details-empty {
+    margin: -8px 0 16px;
+    color: var(--color-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.category-details-empty {
+    margin: 0 0 14px;
+}
+
+.category-detail-list {
+    display: grid;
+    gap: 12px;
+}
+
+.category-detail-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+    align-items: end;
+    gap: 8px;
+}
+
+.category-detail-row > div {
+    min-width: 0;
+}
+
+.category-detail-row label {
+    display: block;
+}
+
+.category-detail-row input {
+    margin: 0;
+}
+
+.category-details-error {
+    margin: 12px 0 0;
+    color: var(--color-accent);
+    font-size: 12px;
+}
+
+.add-category-detail {
+    margin-top: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.add-category-detail svg {
+    width: 15px;
+    height: 15px;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -962,6 +1042,21 @@ select:focus-visible {
 
     .details-actions {
         gap: 8px;
+    }
+
+    .category-detail-row {
+        grid-template-columns: minmax(0, 1fr) 28px;
+        align-items: start;
+    }
+
+    .category-detail-row > div:nth-child(2) {
+        grid-column: 1;
+    }
+
+    .category-detail-row > button {
+        grid-column: 2;
+        grid-row: 1;
+        margin-top: 20px;
     }
 
     .backup-actions {
