@@ -244,18 +244,12 @@ a {
     min-height: 58px;
     padding: 10px 14px;
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
     align-items: center;
     gap: 16px;
     border: 1px solid var(--color-border);
     border-radius: 6px;
     background: var(--color-surface);
-    text-align: left;
-    cursor: pointer;
-}
-
-.reminder-item:hover {
-    border-color: var(--color-muted);
 }
 
 .reminder-copy {
@@ -284,6 +278,19 @@ a {
 .reminder-date.is-overdue {
     color: var(--color-accent);
     font-weight: 700;
+}
+
+.reminder-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.reminder-actions .secondary-button {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
 }
 
 .section-heading {
@@ -713,6 +720,11 @@ select:focus-visible {
         align-items: flex-start;
         flex-direction: column;
         gap: 6px;
+    }
+
+    .reminder-actions {
+        width: 100%;
+        justify-content: space-between;
     }
 
     .primary-button,

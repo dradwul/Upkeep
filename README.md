@@ -15,7 +15,9 @@ Upkeep/
 
 The dashboard seeds Swedish car and home examples on first launch. Category templates create common subcategories (such as oil changes, service, and grouped home surfaces), and each subcategory can store dated maintenance events. Events and subcategories can be edited or deleted. Data is stored in browser local storage; use **Exportera backup** to download a JSON copy and **Återställ backup** to validate and restore one. Restoring replaces the current data after confirmation.
 
-Log entries can optionally include a follow-up date. Overdue items and items due within 30 days appear in the dashboard's **Att följa upp** list; selecting one opens its category. These reminders are shown when the app is open and do not send push notifications.
+Log entries can optionally include a follow-up date. Overdue items and items due within 30 days appear in the dashboard's **Att följa upp** list. From a reminder, you can open its category or register the maintenance as completed; saving the new log entry clears the old reminder while preserving its history. These reminders are shown when the app is open and do not send push notifications.
+
+See [CHANGELOG.md](CHANGELOG.md) for feature history and release notes.
 
 Run locally with `dotnet run --project Upkeep/Upkeep.csproj`.
 

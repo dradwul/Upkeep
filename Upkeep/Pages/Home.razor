@@ -93,7 +93,7 @@
                 <div class="reminder-list">
                     @foreach (var reminder in reminders)
                     {
-                        <button class="reminder-item" type="button" @onclick="() => SelectCategory(reminder.Category)">
+                        <article class="reminder-item">
                             <span class="reminder-copy">
                                 <span class="reminder-title">@reminder.Entry.Title</span>
                                 <span class="reminder-location">@reminder.Category.Name · @reminder.SubCategory.Name</span>
@@ -101,7 +101,11 @@
                             <span class="reminder-date @(reminder.Entry.FollowUpDate < DateOnly.FromDateTime(DateTime.Today) ? "is-overdue" : "")">
                                 @GetReminderStatus(reminder.Entry.FollowUpDate!.Value)
                             </span>
-                        </button>
+                            <span class="reminder-actions">
+                                <button class="text-button" type="button" @onclick="() => SelectCategory(reminder.Category)">Visa</button>
+                                <button class="secondary-button" type="button" @onclick="() => OpenCompleteReminder(reminder)">Registrera utfört</button>
+                            </span>
+                        </article>
                     }
                 </div>
             </section>
@@ -274,7 +278,7 @@
     <div class="modal-backdrop" @onclick="CloseAddLogEntry" @onkeydown="HandleModalKeyDown">
         <section class="category-modal" role="dialog" aria-modal="true" aria-labelledby="log-modal-heading" @onclick:stopPropagation="true">
             <div class="modal-heading">
-                <h2 id="log-modal-heading">@(editingLogEntry is null ? "Ny händelse" : "Redigera händelse") · @targetSubCategory.Name</h2>
+                <h2 id="log-modal-heading">@(completingReminder is not null ? "Registrera utfört" : editingLogEntry is null ? "Ny händelse" : "Redigera händelse") · @targetSubCategory.Name</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseAddLogEntry">
                     <i data-lucide="x"></i>
                 </button>
@@ -284,7 +288,7 @@
                 <label for="entry-date">Datum</label>
                 <InputDate id="entry-date" @bind-Value="newLogEntry.Date" />
 
-                <label for="entry-follow-up-date">Följ upp (valfritt)</label>
+                <label for="entry-follow-up-date">@(completingReminder is null ? "Följ upp (valfritt)" : "Nästa uppföljning (valfritt)")</label>
                 <InputDate id="entry-follow-up-date" @bind-Value="newLogEntry.FollowUpDate" />
 
                 <label for="entry-title">Händelse</label>
@@ -316,7 +320,7 @@
 
                 <div class="modal-actions">
                     <button class="secondary-button" type="button" @onclick="CloseAddLogEntry">Avbryt</button>
-                    <button class="primary-button" type="submit">@(editingLogEntry is null ? "Spara händelse" : "Spara ändringar")</button>
+                    <button class="primary-button" type="submit">@(completingReminder is not null ? "Spara och avsluta" : editingLogEntry is null ? "Spara händelse" : "Spara ändringar")</button>
                 </div>
             </EditForm>
         </section>
@@ -340,6 +344,7 @@
     private SubCategory? targetSubCategory;
     private SubCategory? editingSubCategory;
     private LogEntry? editingLogEntry;
+    private LogEntry? completingReminder;
     private string? backupMessage;
     private bool backupError;
     private bool isLoading = true;
@@ -574,7 +579,22 @@
     {
         targetSubCategory = subCategory;
         editingLogEntry = null;
+        completingReminder = null;
         newLogEntry = new NewLogEntryInput();
+        isAddLogEntryOpen = true;
+    }
+
+    private void OpenCompleteReminder(MaintenanceReminder reminder)
+    {
+        selectedCategory = reminder.Category;
+        targetSubCategory = reminder.SubCategory;
+        editingLogEntry = null;
+        completingReminder = reminder.Entry;
+        newLogEntry = new NewLogEntryInput
+        {
+            Date = DateOnly.FromDateTime(DateTime.Today),
+            Title = reminder.Entry.Title
+        };
         isAddLogEntryOpen = true;
     }
 
@@ -582,6 +602,7 @@
     {
         targetSubCategory = subCategory;
         editingLogEntry = entry;
+        completingReminder = null;
         newLogEntry = new NewLogEntryInput
         {
             Date = entry.Date,
@@ -602,6 +623,7 @@
         isAddLogEntryOpen = false;
         targetSubCategory = null;
         editingLogEntry = null;
+        completingReminder = null;
     }
 
     private async Task CreateLogEntry()
@@ -628,6 +650,10 @@
         editingLogEntry.Model = string.IsNullOrWhiteSpace(newLogEntry.Model) ? null : newLogEntry.Model.Trim();
         editingLogEntry.Specifications = string.IsNullOrWhiteSpace(newLogEntry.Specifications) ? null : newLogEntry.Specifications.Trim();
         editingLogEntry.IsSampleData = false;
+        if (completingReminder is not null)
+        {
+            completingReminder.FollowUpDate = null;
+        }
         await LogService.SaveCategoriesAsync(categories);
         CloseAddLogEntry();
     }
