@@ -7,7 +7,9 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 ### Added
 
 - Update .NET 10 WebAssembly dependencies to 10.0.16 to address CVE-2026-136568.
-- Export scheduled maintenance to an `.ics` calendar file with monthly recurrence and calendar alarms; add date, subcategory, photo, and instruction filters plus event sorting.
+- Support editable day, month, and year recurrence intervals with legacy-data migration; export matching calendar recurrence rules and alarms in timestamped `.ics` files.
+- Group backup, CSV, restore, calendar, and sample-data actions under an icon-labeled tools menu.
+- Add date, subcategory, photo, and instruction filters plus event sorting.
 - Add editable, completable maintenance checklists and carry recurring follow-ups forward when marking a task complete.
 - Add resized photo attachments to log entries, saved locally and included in JSON backups.
 - Search category names and profile details, including categories without log entries.

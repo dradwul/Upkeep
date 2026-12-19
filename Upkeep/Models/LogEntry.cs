@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Upkeep.Models;
 
 public sealed class LogEntry
@@ -8,6 +10,11 @@ public sealed class LogEntry
 
     public DateOnly? FollowUpDate { get; set; }
 
+    public decimal? RepeatIntervalValue { get; set; }
+
+    public RepeatIntervalUnit RepeatIntervalUnit { get; set; } = RepeatIntervalUnit.Months;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? RepeatIntervalMonths { get; set; }
 
     public string Title { get; set; } = string.Empty;

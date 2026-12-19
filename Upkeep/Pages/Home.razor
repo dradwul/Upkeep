@@ -98,24 +98,45 @@
         <section class="category-section" aria-labelledby="category-heading">
             <div class="section-heading">
                 <h2 id="category-heading">Kategorier</h2>
-                <div class="backup-actions">
-                    <button class="text-button" type="button" @onclick="ExportBackup">Exportera backup</button>
-                    @if (HasLogEntries)
-                    {
-                        <button class="text-button" type="button" @onclick="ExportCsv">Exportera CSV</button>
-                    }
-                    <InputFile id="backup-file" OnChange="ImportBackup" accept=".json,application/json" />
-                    <label class="text-button import-backup-button" for="backup-file">Återställ backup</label>
-                    @if (HasScheduledEntries)
-                    {
-                        <button class="text-button" type="button" @onclick="ExportCalendar">Ladda ner kalenderfil</button>
-                        <span class="calendar-export-help">Importera filen i kalenderappen. Exportera igen när schemat ändras.</span>
-                    }
-                    @if (HasSampleData)
-                    {
-                        <button class="text-button" type="button" @onclick="ClearSampleData">Rensa exempeldata</button>
-                    }
-                </div>
+                <details class="utility-menu">
+                    <summary class="secondary-button utility-menu-trigger">
+                        <i data-lucide="ellipsis" aria-hidden="true"></i>
+                        Verktyg
+                    </summary>
+                    <div class="utility-menu-panel">
+                        <button class="utility-menu-item" type="button" @onclick="ExportBackup">
+                            <i data-lucide="download" aria-hidden="true"></i>
+                            <span>Exportera backup</span>
+                        </button>
+                        @if (HasLogEntries)
+                        {
+                            <button class="utility-menu-item" type="button" @onclick="ExportCsv">
+                                <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                                <span>Exportera CSV</span>
+                            </button>
+                        }
+                        <InputFile id="backup-file" OnChange="ImportBackup" accept=".json,application/json" />
+                        <label class="utility-menu-item import-backup-button" for="backup-file">
+                            <i data-lucide="upload" aria-hidden="true"></i>
+                            <span>Återställ backup</span>
+                        </label>
+                        @if (HasScheduledEntries)
+                        {
+                            <button class="utility-menu-item" type="button" @onclick="ExportCalendar">
+                                <i data-lucide="calendar-days" aria-hidden="true"></i>
+                                <span>Ladda ner kalenderfil</span>
+                            </button>
+                            <p class="calendar-export-help">Importera i kalenderappen. Exportera igen när schemat ändras.</p>
+                        }
+                        @if (HasSampleData)
+                        {
+                            <button class="utility-menu-item utility-menu-danger" type="button" @onclick="ClearSampleData">
+                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                                <span>Rensa exempeldata</span>
+                            </button>
+                        }
+                    </div>
+                </details>
             </div>
             @if (!string.IsNullOrEmpty(backupMessage))
             {
@@ -365,9 +386,9 @@
                                                         {
                                                             <p class="follow-up-date">
                                                                 Följ upp: @entry.FollowUpDate.Value.ToString("yyyy-MM-dd", SwedishCulture)
-                                                                @if (entry.RepeatIntervalMonths.HasValue)
+                                                                @if (entry.RepeatIntervalValue.HasValue)
                                                                 {
-                                                                    <span> · Var @entry.RepeatIntervalMonths:e månad</span>
+                                                                    <span> · @GetRepeatFrequencyLabel(entry)</span>
                                                                 }
                                                             </p>
                                                         }
@@ -562,9 +583,25 @@
                 <label for="entry-follow-up-date">@(completingReminder is null ? "Följ upp (valfritt)" : "Nästa uppföljning (valfritt)")</label>
                 <InputDate id="entry-follow-up-date" @bind-Value="newLogEntry.FollowUpDate" />
 
-                <label for="entry-repeat-interval">Upprepa var (månader, valfritt)</label>
-                <InputNumber id="entry-repeat-interval" @bind-Value="newLogEntry.RepeatIntervalMonths" min="1" max="120" />
-                <p class="field-help">Ange även ett uppföljningsdatum. Kalenderfilen innehåller upprepningen.</p>
+                <div class="entry-repeat-fields">
+                    <div>
+                        <label for="entry-repeat-interval">Upprepa var (valfritt)</label>
+                        <InputNumber id="entry-repeat-interval"
+                                     @bind-Value="newLogEntry.RepeatIntervalValue"
+                                     min="@GetMinimumRepeatIntervalValue()"
+                                     max="@GetMaximumRepeatIntervalValue()"
+                                     step="@GetRepeatIntervalStep()" />
+                    </div>
+                    <div>
+                        <label for="entry-repeat-unit">Enhet</label>
+                        <InputSelect id="entry-repeat-unit" @bind-Value="newLogEntry.RepeatIntervalUnit">
+                            <option value="@RepeatIntervalUnit.Days">dagar</option>
+                            <option value="@RepeatIntervalUnit.Months">månader</option>
+                            <option value="@RepeatIntervalUnit.Years">år</option>
+                        </InputSelect>
+                    </div>
+                </div>
+                <p class="field-help">Ange även ett uppföljningsdatum. Månader är förvalt; år kan anges i steg om 0,25.</p>
 
                 <label for="entry-title">Händelse</label>
                 <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="Till exempel Taket omlagt" maxlength="100" />
@@ -664,6 +701,9 @@
     private const int MaxCategoryDetails = 30;
     private const int MaxInstructionsPerEntry = 50;
     private const int MaxInstructionTextLength = 300;
+    private const int MaxRepeatIntervalDays = 36500;
+    private const int MaxRepeatIntervalMonths = 1200;
+    private const int MaxRepeatIntervalYears = 100;
     private const int MaxPhotosPerEntry = 3;
     private const long MaxPhotoUploadSize = 12 * 1024 * 1024;
     private const int MaxPhotoDataUrlLength = 512 * 1024;
@@ -705,6 +745,17 @@
     protected override async Task OnInitializedAsync()
     {
         categories = (await LogService.GetCategoriesAsync()).ToList();
+        if (MigrateLegacyRepeatIntervals(categories))
+        {
+            try
+            {
+                await LogService.SaveCategoriesAsync(categories);
+            }
+            catch (JSException)
+            {
+                SetBackupMessage("De äldre upprepningsintervallen kunde inte uppdateras i lagringen. Exportera en backup och försök igen.", true);
+            }
+        }
         selectedCostYear = GetMostRecentCostYear(categories);
         selectedCategory = null;
         isLoading = false;
@@ -824,6 +875,112 @@
         .SelectMany(category => category.SubCategories)
         .SelectMany(subCategory => subCategory.LogEntries)
         .Any(entry => entry.FollowUpDate.HasValue);
+
+    private static bool MigrateLegacyRepeatIntervals(IEnumerable<Category> sourceCategories)
+    {
+        var changed = false;
+        foreach (var entry in sourceCategories.SelectMany(category => category.SubCategories)
+            .SelectMany(subCategory => subCategory.LogEntries))
+        {
+            if (!entry.RepeatIntervalValue.HasValue && entry.RepeatIntervalMonths.HasValue)
+            {
+                entry.RepeatIntervalValue = entry.RepeatIntervalMonths.Value;
+                entry.RepeatIntervalUnit = RepeatIntervalUnit.Months;
+                changed = true;
+            }
+
+            if (entry.RepeatIntervalMonths.HasValue)
+            {
+                entry.RepeatIntervalMonths = null;
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    private decimal GetMinimumRepeatIntervalValue() =>
+        newLogEntry.RepeatIntervalUnit == RepeatIntervalUnit.Years ? 0.25m : 1m;
+
+    private decimal GetMaximumRepeatIntervalValue() => newLogEntry.RepeatIntervalUnit switch
+    {
+        RepeatIntervalUnit.Days => MaxRepeatIntervalDays,
+        RepeatIntervalUnit.Months => MaxRepeatIntervalMonths,
+        RepeatIntervalUnit.Years => MaxRepeatIntervalYears,
+        _ => 0
+    };
+
+    private decimal GetRepeatIntervalStep() =>
+        newLogEntry.RepeatIntervalUnit == RepeatIntervalUnit.Years ? 0.25m : 1m;
+
+    private static string GetRepeatFrequencyLabel(LogEntry entry)
+    {
+        var amount = FormatSwedishNumber(entry.RepeatIntervalValue!.Value, "0.##");
+        var unit = entry.RepeatIntervalUnit switch
+        {
+            RepeatIntervalUnit.Days => entry.RepeatIntervalValue == 1 ? "dag" : "dagar",
+            RepeatIntervalUnit.Months => entry.RepeatIntervalValue == 1 ? "månad" : "månader",
+            RepeatIntervalUnit.Years => "år",
+            _ => throw new InvalidDataException("Händelsen har en ogiltig upprepningsenhet.")
+        };
+        return $"Var {amount} {unit}";
+    }
+
+    private static bool IsValidRepeatInterval(decimal? value, RepeatIntervalUnit unit)
+    {
+        if (!value.HasValue)
+        {
+            return true;
+        }
+
+        var interval = value.Value;
+        if (interval <= 0 || !Enum.IsDefined(unit))
+        {
+            return false;
+        }
+
+        return unit switch
+        {
+            RepeatIntervalUnit.Days =>
+                interval <= MaxRepeatIntervalDays && decimal.Truncate(interval) == interval,
+            RepeatIntervalUnit.Months =>
+                interval <= MaxRepeatIntervalMonths && decimal.Truncate(interval) == interval,
+            RepeatIntervalUnit.Years =>
+                interval <= MaxRepeatIntervalYears &&
+                interval >= 0.25m &&
+                decimal.Truncate(interval * 12) == interval * 12,
+            _ => false
+        };
+    }
+
+    private static DateOnly AddRepeatInterval(DateOnly date, decimal value, RepeatIntervalUnit unit) =>
+        unit switch
+        {
+            RepeatIntervalUnit.Days => date.AddDays(decimal.ToInt32(value)),
+            RepeatIntervalUnit.Months => date.AddMonths(decimal.ToInt32(value)),
+            RepeatIntervalUnit.Years => date.AddMonths(decimal.ToInt32(value * 12)),
+            _ => throw new InvalidDataException("Händelsen har en ogiltig upprepningsenhet.")
+        };
+
+    private static string? GetCalendarRepeatRule(LogEntry entry)
+    {
+        if (!entry.RepeatIntervalValue.HasValue)
+        {
+            return null;
+        }
+
+        var value = entry.RepeatIntervalValue.Value;
+        return entry.RepeatIntervalUnit switch
+        {
+            RepeatIntervalUnit.Days => $"RRULE:FREQ=DAILY;INTERVAL={decimal.ToInt32(value)}",
+            RepeatIntervalUnit.Months => $"RRULE:FREQ=MONTHLY;INTERVAL={decimal.ToInt32(value)}",
+            RepeatIntervalUnit.Years when decimal.Truncate(value) == value =>
+                $"RRULE:FREQ=YEARLY;INTERVAL={decimal.ToInt32(value)}",
+            RepeatIntervalUnit.Years =>
+                $"RRULE:FREQ=MONTHLY;INTERVAL={decimal.ToInt32(value * 12)}",
+            _ => throw new InvalidDataException("Händelsen har en ogiltig upprepningsenhet.")
+        };
+    }
 
     private bool HasEventFilters =>
         !string.IsNullOrWhiteSpace(eventSubCategoryFilter) ||
@@ -1294,10 +1451,14 @@
         {
             Date = DateOnly.FromDateTime(DateTime.Today),
             Title = reminder.Entry.Title,
-            FollowUpDate = reminder.Entry.RepeatIntervalMonths.HasValue
-                ? DateOnly.FromDateTime(DateTime.Today).AddMonths(reminder.Entry.RepeatIntervalMonths.Value)
+            FollowUpDate = reminder.Entry.RepeatIntervalValue.HasValue
+                ? AddRepeatInterval(
+                    DateOnly.FromDateTime(DateTime.Today),
+                    reminder.Entry.RepeatIntervalValue.Value,
+                    reminder.Entry.RepeatIntervalUnit)
                 : null,
-            RepeatIntervalMonths = reminder.Entry.RepeatIntervalMonths,
+            RepeatIntervalValue = reminder.Entry.RepeatIntervalValue,
+            RepeatIntervalUnit = reminder.Entry.RepeatIntervalUnit,
             Instructions = reminder.Entry.Instructions.Select(instruction => new LogInstruction { Text = instruction.Text }).ToList()
         };
         photoError = null;
@@ -1314,7 +1475,8 @@
         {
             Date = entry.Date,
             FollowUpDate = entry.FollowUpDate,
-            RepeatIntervalMonths = entry.RepeatIntervalMonths,
+            RepeatIntervalValue = entry.RepeatIntervalValue,
+            RepeatIntervalUnit = entry.RepeatIntervalUnit,
             Title = entry.Title,
             Notes = entry.Notes,
             Brand = entry.Brand ?? string.Empty,
@@ -1468,10 +1630,11 @@
             return;
         }
 
-        if (newLogEntry.RepeatIntervalMonths is < 1 or > 120 ||
-            (newLogEntry.RepeatIntervalMonths.HasValue && !newLogEntry.FollowUpDate.HasValue))
+        if (newLogEntry.RepeatIntervalValue.HasValue &&
+            (!newLogEntry.FollowUpDate.HasValue ||
+             !IsValidRepeatInterval(newLogEntry.RepeatIntervalValue, newLogEntry.RepeatIntervalUnit)))
         {
-            logEntryError = "Ange ett uppföljningsdatum och ett intervall mellan 1 och 120 månader.";
+            logEntryError = "Ange ett uppföljningsdatum och ett giltigt intervall för vald enhet.";
             return;
         }
         if (newLogEntry.Instructions.Count > MaxInstructionsPerEntry ||
@@ -1496,7 +1659,9 @@
 
         entry.Date = newLogEntry.Date;
         entry.FollowUpDate = newLogEntry.FollowUpDate;
-        entry.RepeatIntervalMonths = newLogEntry.FollowUpDate.HasValue ? newLogEntry.RepeatIntervalMonths : null;
+        entry.RepeatIntervalValue = newLogEntry.FollowUpDate.HasValue ? newLogEntry.RepeatIntervalValue : null;
+        entry.RepeatIntervalUnit = newLogEntry.RepeatIntervalUnit;
+        entry.RepeatIntervalMonths = null;
         entry.Title = newLogEntry.Title.Trim();
         entry.Notes = newLogEntry.Notes.Trim();
         entry.Cost = newLogEntry.Cost;
@@ -1550,6 +1715,8 @@
         Id = entry.Id,
         Date = entry.Date,
         FollowUpDate = entry.FollowUpDate,
+        RepeatIntervalValue = entry.RepeatIntervalValue,
+        RepeatIntervalUnit = entry.RepeatIntervalUnit,
         RepeatIntervalMonths = entry.RepeatIntervalMonths,
         Title = entry.Title,
         IsSampleData = entry.IsSampleData,
@@ -1567,6 +1734,8 @@
     {
         destination.Date = source.Date;
         destination.FollowUpDate = source.FollowUpDate;
+        destination.RepeatIntervalValue = source.RepeatIntervalValue;
+        destination.RepeatIntervalUnit = source.RepeatIntervalUnit;
         destination.RepeatIntervalMonths = source.RepeatIntervalMonths;
         destination.Title = source.Title;
         destination.IsSampleData = source.IsSampleData;
@@ -1715,9 +1884,9 @@
                             $"SUMMARY:{EscapeCalendarText(summary)}",
                             $"DESCRIPTION:{EscapeCalendarText(string.Join("\n\n", descriptionParts))}"
                         ]);
-                        if (entry.RepeatIntervalMonths.HasValue)
+                        if (GetCalendarRepeatRule(entry) is { } repeatRule)
                         {
-                            calendarLines.Add($"RRULE:FREQ=MONTHLY;INTERVAL={entry.RepeatIntervalMonths.Value}");
+                            calendarLines.Add(repeatRule);
                         }
                         calendarLines.AddRange(
                         [
@@ -1733,7 +1902,8 @@
             }
 
             calendarLines.Add("END:VCALENDAR");
-            var filename = $"upkeep-kalender-{DateTime.Now:yyyy-MM-dd}.ics";
+            var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+            var filename = $"upkeep-kalender-{timestamp}.ics";
             await JS.InvokeVoidAsync(
                 "upkeep.downloadFile",
                 filename,
@@ -1862,6 +2032,7 @@
             await using var stream = file.OpenReadStream(MaxBackupSize);
             var backup = await JsonSerializer.DeserializeAsync<LogBackup>(stream, BackupJsonOptions);
             ValidateBackup(backup);
+            MigrateLegacyRepeatIntervals(backup!.Categories);
 
             var confirmed = await JS.InvokeAsync<bool>(
                 "confirm",
@@ -1961,8 +2132,12 @@
                     if (entry is null || string.IsNullOrWhiteSpace(entry.Title) || entry.Title.Length > 100 ||
                         entry.Notes?.Length > 2000 || entry.Brand?.Length > 80 || entry.Model?.Length > 80 ||
                         entry.Specifications?.Length > 300 || entry.Cost < 0 || entry.Mileage < 0 ||
-                        entry.RepeatIntervalMonths is < 1 or > 120 ||
-                        (entry.RepeatIntervalMonths.HasValue && !entry.FollowUpDate.HasValue))
+                        !Enum.IsDefined(entry.RepeatIntervalUnit) ||
+                        (entry.RepeatIntervalMonths.HasValue &&
+                            (entry.RepeatIntervalMonths is < 1 or > 120 || !entry.FollowUpDate.HasValue)) ||
+                        (entry.RepeatIntervalValue.HasValue &&
+                            (!entry.FollowUpDate.HasValue ||
+                             !IsValidRepeatInterval(entry.RepeatIntervalValue, entry.RepeatIntervalUnit))))
                     {
                         throw new InvalidDataException($"En händelse i ”{subCategory.Name}” innehåller ogiltiga uppgifter.");
                     }
@@ -2118,8 +2293,9 @@
 
         public DateOnly? FollowUpDate { get; set; }
 
-        [System.ComponentModel.DataAnnotations.Range(1, 120, ErrorMessage = "Ange ett intervall mellan 1 och 120 månader.")]
-        public int? RepeatIntervalMonths { get; set; }
+        public decimal? RepeatIntervalValue { get; set; }
+
+        public RepeatIntervalUnit RepeatIntervalUnit { get; set; } = RepeatIntervalUnit.Months;
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Skriv vad som gjordes.")]
         [System.ComponentModel.DataAnnotations.StringLength(100, ErrorMessage = "Händelsen får vara högst 100 tecken.")]

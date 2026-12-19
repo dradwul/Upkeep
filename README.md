@@ -6,7 +6,7 @@ A Swedish-first personal maintenance and asset logbook built as a Blazor WebAsse
 
 ```text
 Upkeep/
-  Models/       Category, CategoryDetail, SubCategory, LogEntry, and LogInstruction models
+  Models/       Category, CategoryDetail, SubCategory, LogEntry, LogInstruction, and recurrence models
   Pages/        Dashboard and routed pages
   Services/     ILogService and browser local-storage implementation
   Layout/       Shared application layout
@@ -15,9 +15,9 @@ Upkeep/
 
 The dashboard seeds Swedish car and home examples on first launch. Category templates create common subcategories (such as oil changes, service, and grouped home surfaces), and each subcategory can store dated maintenance events. Each category can also have optional, user-defined label/value details such as a model or construction year; only details you add are shown. Main categories can be renamed, have their icon changed, or be deleted after confirmation; deleting a category also deletes its details, subcategories, and events. Events, subcategories, and category details can be edited or deleted. Data is stored in browser local storage; use **Exportera CSV** for a semicolon-delimited spreadsheet with Swedish column names, maintenance details, and category details, or use **Exportera backup** to download a JSON copy and **Återställ backup** to validate and restore one. Older JSON backups remain supported. Restoring replaces the current data after confirmation.
 
-Log entries can optionally include a follow-up date, a monthly repeat interval, a step-by-step checklist, and up to three photo attachments. Photos are resized in the browser, stored with the entry, and included in JSON backups; photo data is capped at 2 MB in total to preserve local storage space. Overdue items and items due within 30 days appear in the dashboard's **Att följa upp** list. From a reminder, you can open its category or register the maintenance as completed; recurring reminders create the next scheduled entry and reset its checklist. Events can be filtered by subcategory, date range, photos, and instructions, and sorted by date or attachment type.
+Log entries can optionally include a follow-up date, a repeat interval in days, months, or years (months are the default unit), a step-by-step checklist, and up to three photo attachments. Repeat intervals use whole days/months; year intervals can be set in quarter-year steps when they resolve to a whole number of months, so 1.5 years corresponds to 18 months for scheduling. Older month-based entries and JSON backups are migrated automatically. Photos are resized in the browser, stored with the entry, and included in JSON backups; photo data is capped at 2 MB in total to preserve local storage space. Overdue items and items due within 30 days appear in the dashboard's **Att följa upp** list. From a reminder, you can open its category or register the maintenance as completed; recurring reminders create the next scheduled entry and reset its checklist. Events can be filtered by subcategory, date range, photos, and instructions, and sorted by date or attachment type.
 
-Use **Ladda ner kalenderfil** to export scheduled follow-ups as an `.ics` file, including monthly recurrence rules and a calendar alarm. Import the file into your phone's calendar app to receive its notifications. This is a one-time export, not a live calendar sync: export and import the file again when you change schedules. Reminder delivery depends on the calendar app's import and notification settings.
+Use **Verktyg** > **Ladda ner kalenderfil** to export scheduled follow-ups as a timestamped `.ics` file, including daily, monthly, or yearly recurrence rules and a calendar alarm. Import the file into your phone's calendar app to receive its notifications. This is a one-time export, not a live calendar sync: export and import the file again when you change schedules. Reminder delivery depends on the calendar app's import and notification settings. Backup, CSV, restore, and sample-data actions are also grouped under **Verktyg**.
 
 ### Roadmap
 

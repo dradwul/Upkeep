@@ -539,16 +539,77 @@ a {
     color: var(--color-text);
 }
 
-.backup-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 14px;
+.utility-menu {
+    position: relative;
+    z-index: 3;
 }
 
-.import-backup-button {
+.utility-menu-trigger {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 12px;
+    list-style: none;
     cursor: pointer;
+}
+
+.utility-menu-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.utility-menu-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: min(260px, calc(100vw - 32px));
+    padding: 6px;
+    display: none;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+}
+
+.utility-menu[open] .utility-menu-panel {
+    display: grid;
+    gap: 2px;
+}
+
+.utility-menu-item {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.utility-menu-item:hover {
+    background: var(--color-background);
+}
+
+.utility-menu-item svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    color: var(--color-muted);
+}
+
+.utility-menu-danger,
+.utility-menu-danger svg {
+    color: var(--color-accent);
+}
+
+.calendar-export-help {
+    margin: 0 10px 6px 36px;
+    color: var(--color-muted);
+    font-size: 10px;
+    line-height: 1.4;
 }
 
 #backup-file {
@@ -849,11 +910,6 @@ a {
     accent-color: var(--color-accent);
 }
 
-.calendar-export-help {
-    color: var(--color-muted);
-    font-size: 10px;
-}
-
 .add-log-button {
     flex: 0 0 auto;
 }
@@ -1027,6 +1083,12 @@ a {
 .entry-extra-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.entry-repeat-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: 12px;
 }
 
@@ -1206,6 +1268,7 @@ a {
 
 button:focus-visible,
 a:focus-visible,
+summary:focus-visible,
 input:focus-visible,
 select:focus-visible {
     outline: 2px solid var(--color-accent);
@@ -1277,20 +1340,8 @@ select:focus-visible {
         margin-top: 20px;
     }
 
-    .backup-actions {
-        justify-content: flex-end;
-        flex-wrap: wrap;
-        gap: 8px 12px;
-    }
-
-    .calendar-export-help {
-        flex-basis: 100%;
-        text-align: right;
-    }
-
-    .section-heading:has(.backup-actions) {
-        align-items: flex-start;
-        flex-direction: column;
+    .utility-menu-panel {
+        width: min(260px, calc(100vw - 32px));
     }
 
     .subcategory-row {
@@ -1337,6 +1388,11 @@ select:focus-visible {
     .entry-extra-fields {
         grid-template-columns: 1fr;
         gap: 0;
+    }
+
+    .entry-repeat-fields {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 8px;
     }
 }
 
