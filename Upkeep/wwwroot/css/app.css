@@ -1,5 +1,4 @@
-@import url('https://fonts.cdnfonts.com/css/cabinet-grotesk');
-@import url('https://fonts.cdnfonts.com/css/satoshi');
+@import url('https://fonts.cdnfonts.com/css/carme');
 
 :root {
     color-scheme: light;
@@ -12,8 +11,8 @@
     --color-accent-hover: #C04B29;
     --color-on-accent: #FFFFFF;
     --color-soft-accent: #F8E9E3;
-    --font-heading: 'Cabinet Grotesk', sans-serif;
-    --font-body: 'Satoshi', sans-serif;
+    --font-heading: 'Carme', sans-serif;
+    --font-body: 'Carme', sans-serif;
     font-family: var(--font-body);
     background: var(--color-background);
     color: var(--color-text);
