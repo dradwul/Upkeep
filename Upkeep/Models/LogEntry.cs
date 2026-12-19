@@ -8,6 +8,8 @@ public sealed class LogEntry
 
     public DateOnly? FollowUpDate { get; set; }
 
+    public int? RepeatIntervalMonths { get; set; }
+
     public string Title { get; set; } = string.Empty;
 
     public bool? IsSampleData { get; set; }
@@ -25,4 +27,6 @@ public sealed class LogEntry
     public int? Mileage { get; set; }
 
     public List<LogPhoto> Photos { get; set; } = [];
+
+    public List<LogInstruction> Instructions { get; set; } = [];
 }

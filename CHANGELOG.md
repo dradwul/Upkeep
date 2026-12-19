@@ -6,6 +6,8 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Export scheduled maintenance to an `.ics` calendar file with monthly recurrence and calendar alarms; add date, subcategory, photo, and instruction filters plus event sorting.
+- Add editable, completable maintenance checklists and carry recurring follow-ups forward when marking a task complete.
 - Add resized photo attachments to log entries, saved locally and included in JSON backups.
 - Search category names and profile details, including categories without log entries.
 - Edit main category names and icons; delete categories and their nested data after confirmation.

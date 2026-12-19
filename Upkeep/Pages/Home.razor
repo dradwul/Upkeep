@@ -1,5 +1,6 @@
 @page "/"
 @using System.Globalization
+@using System.Text
 @using System.Text.Json
 @inject ILogService LogService
 @inject IJSRuntime JS
@@ -105,6 +106,11 @@
                     }
                     <InputFile id="backup-file" OnChange="ImportBackup" accept=".json,application/json" />
                     <label class="text-button import-backup-button" for="backup-file">Återställ backup</label>
+                    @if (HasScheduledEntries)
+                    {
+                        <button class="text-button" type="button" @onclick="ExportCalendar">Ladda ner kalenderfil</button>
+                        <span class="calendar-export-help">Importera filen i kalenderappen. Exportera igen när schemat ändras.</span>
+                    }
                     @if (HasSampleData)
                     {
                         <button class="text-button" type="button" @onclick="ClearSampleData">Rensa exempeldata</button>
@@ -255,6 +261,49 @@
                         }
                     </dl>
                 }
+                @if (selectedCategory.SubCategories.Any(subCategory => subCategory.LogEntries.Count > 0))
+                {
+                    <section class="event-filter-section" aria-label="Filtrera och sortera händelser">
+                        <div class="event-filter-grid">
+                            <label>
+                                Underkategori
+                                <select @bind="eventSubCategoryFilter">
+                                    <option value="">Alla underkategorier</option>
+                                    @foreach (var subCategory in selectedCategory.SubCategories.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                                    {
+                                        <option value="@subCategory.Id">@subCategory.Name</option>
+                                    }
+                                </select>
+                            </label>
+                            <label>
+                                Från datum
+                                <input type="date" value="@eventDateFrom" @onchange="args => eventDateFrom = args.Value?.ToString() ?? string.Empty" />
+                            </label>
+                            <label>
+                                Till datum
+                                <input type="date" value="@eventDateTo" @onchange="args => eventDateTo = args.Value?.ToString() ?? string.Empty" />
+                            </label>
+                            <label>
+                                Sortera
+                                <select @bind="eventSortOrder">
+                                    <option value="date-desc">Nyaste först</option>
+                                    <option value="date-asc">Äldsta först</option>
+                                    <option value="subcategory">Underkategori</option>
+                                    <option value="photos">Fotobilagor först</option>
+                                    <option value="instructions">Instruktioner först</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="event-filter-toggles">
+                            <label><input type="checkbox" @bind="eventPhotosOnly" /> Bara med foton</label>
+                            <label><input type="checkbox" @bind="eventInstructionsOnly" /> Bara med instruktioner</label>
+                        </div>
+                        @if (HasEventFilters)
+                        {
+                            <button class="text-button" type="button" @onclick="ClearEventFilters">Rensa filter</button>
+                        }
+                    </section>
+                }
                 @if (selectedCategory.SubCategories.Count == 0)
                 {
                     <div class="detail-empty">
@@ -265,6 +314,7 @@
                 {
                     @foreach (var group in selectedCategory.SubCategories
                         .GroupBy(subCategory => subCategory.GroupName?.Trim() ?? string.Empty)
+                        .Where(group => GetOrderedSubCategories(group).Count > 0)
                         .OrderBy(group => group.Key.Equals("Ytskikt", StringComparison.CurrentCultureIgnoreCase) ? 0 : 1)
                         .ThenBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase))
                     {
@@ -273,7 +323,7 @@
                             <h3 class="subcategory-group-heading">@group.Key</h3>
                         }
                         <div class="subcategory-list">
-                            @foreach (var subCategory in group.OrderBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase))
+                            @foreach (var subCategory in GetOrderedSubCategories(group))
                             {
                                 <article class="subcategory-card">
                                     <div class="subcategory-row">
@@ -292,10 +342,10 @@
                                             <i data-lucide="trash-2" aria-hidden="true"></i>
                                         </button>
                                     </div>
-                                    @if (subCategory.LogEntries.Count > 0)
+                                    @if (GetFilteredLogEntries(subCategory).Count > 0)
                                     {
                                         <div class="log-entries">
-                                            @foreach (var entry in subCategory.LogEntries.OrderByDescending(entry => entry.Date))
+                                            @foreach (var entry in GetFilteredLogEntries(subCategory))
                                             {
                                                 <article class="log-entry">
                                                     <time class="log-date" datetime="@entry.Date.ToString("yyyy-MM-dd")">
@@ -313,7 +363,27 @@
                                                         }
                                                         @if (entry.FollowUpDate.HasValue)
                                                         {
-                                                            <p class="follow-up-date">Följ upp: @entry.FollowUpDate.Value.ToString("yyyy-MM-dd", SwedishCulture)</p>
+                                                            <p class="follow-up-date">
+                                                                Följ upp: @entry.FollowUpDate.Value.ToString("yyyy-MM-dd", SwedishCulture)
+                                                                @if (entry.RepeatIntervalMonths.HasValue)
+                                                                {
+                                                                    <span> · Var @entry.RepeatIntervalMonths:e månad</span>
+                                                                }
+                                                            </p>
+                                                        }
+                                                        @if (entry.Instructions.Count > 0)
+                                                        {
+                                                            <ul class="log-instruction-list" aria-label="Instruktioner">
+                                                                @foreach (var instruction in entry.Instructions)
+                                                                {
+                                                                    <li class="@(instruction.IsCompleted ? "is-completed" : "")" @key="instruction.Id">
+                                                                        <label>
+                                                                            <input type="checkbox" checked="@instruction.IsCompleted" @onchange="args => ToggleLogInstruction(entry, instruction, args)" />
+                                                                            <span>@instruction.Text</span>
+                                                                        </label>
+                                                                    </li>
+                                                                }
+                                                            </ul>
                                                         }
                                                         @if (entry.Photos.Count > 0)
                                                         {
@@ -342,6 +412,10 @@
                                 </article>
                             }
                         </div>
+                    }
+                    @if (HasEventFilters && GetFilteredEntryCount(selectedCategory) == 0)
+                    {
+                        <p class="detail-empty">Inga händelser matchar filtren.</p>
                     }
                 }
             </section>
@@ -488,6 +562,10 @@
                 <label for="entry-follow-up-date">@(completingReminder is null ? "Följ upp (valfritt)" : "Nästa uppföljning (valfritt)")</label>
                 <InputDate id="entry-follow-up-date" @bind-Value="newLogEntry.FollowUpDate" />
 
+                <label for="entry-repeat-interval">Upprepa var (månader, valfritt)</label>
+                <InputNumber id="entry-repeat-interval" @bind-Value="newLogEntry.RepeatIntervalMonths" min="1" max="120" />
+                <p class="field-help">Ange även ett uppföljningsdatum. Kalenderfilen innehåller upprepningen.</p>
+
                 <label for="entry-title">Händelse</label>
                 <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="Till exempel Taket omlagt" maxlength="100" />
                 <ValidationMessage For="@(() => newLogEntry.Title)" />
@@ -514,6 +592,28 @@
                         <InputNumber id="entry-mileage" @bind-Value="newLogEntry.Mileage" />
                     </div>
                 </div>
+
+                <section class="instruction-editor" aria-label="Instruktioner">
+                    <div class="section-heading">
+                        <h3>Instruktioner</h3>
+                        <button class="text-button" type="button" @onclick="AddLogInstruction" disabled="@(newLogEntry.Instructions.Count >= MaxInstructionsPerEntry)">
+                            <i data-lucide="plus" aria-hidden="true"></i> Lägg till punkt
+                        </button>
+                    </div>
+                    @foreach (var instruction in newLogEntry.Instructions)
+                    {
+                        <div class="instruction-editor-row" @key="instruction.Id">
+                            <InputText @bind-Value="instruction.Text" placeholder="Till exempel Fyll på 25 kg salttabletter" maxlength="@MaxInstructionTextLength" />
+                            <button class="text-button row-action delete-action" type="button" aria-label="Ta bort instruktion" @onclick="() => RemoveLogInstruction(instruction)">
+                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    }
+                    @if (newLogEntry.Instructions.Count == 0)
+                    {
+                        <p class="field-help">Lägg till steg som ska vara lätta att följa nästa gång.</p>
+                    }
+                </section>
 
                 <div class="photo-upload">
                     <label for="entry-photos">Foton (valfritt)</label>
@@ -562,6 +662,8 @@
     };
     private const long MaxBackupSize = 5 * 1024 * 1024;
     private const int MaxCategoryDetails = 30;
+    private const int MaxInstructionsPerEntry = 50;
+    private const int MaxInstructionTextLength = 300;
     private const int MaxPhotosPerEntry = 3;
     private const long MaxPhotoUploadSize = 12 * 1024 * 1024;
     private const int MaxPhotoDataUrlLength = 512 * 1024;
@@ -575,6 +677,12 @@
     private List<CategoryDetailInput> categoryDetailInputs = [];
     private int selectedCostYear = DateTime.Today.Year;
     private string searchQuery = string.Empty;
+    private string eventSubCategoryFilter = string.Empty;
+    private string eventDateFrom = string.Empty;
+    private string eventDateTo = string.Empty;
+    private string eventSortOrder = "date-desc";
+    private bool eventPhotosOnly;
+    private bool eventInstructionsOnly;
     private NewCategoryInput newCategory = new();
     private NewSubCategoryInput newSubCategory = new();
     private NewLogEntryInput newLogEntry = new();
@@ -622,7 +730,11 @@
         await JS.InvokeVoidAsync("document.documentElement.setAttribute", "data-theme", isDarkMode ? "dark" : "light");
     }
 
-    private void SelectCategory(Category category) => selectedCategory = category;
+    private void SelectCategory(Category category)
+    {
+        selectedCategory = category;
+        ClearEventFilters();
+    }
 
     private void OpenEditCategoryDetails(Category category)
     {
@@ -707,6 +819,94 @@
 
     private bool HasLogEntries => categories.Any(category =>
         category.SubCategories.Any(subCategory => subCategory.LogEntries.Count > 0));
+
+    private bool HasScheduledEntries => categories
+        .SelectMany(category => category.SubCategories)
+        .SelectMany(subCategory => subCategory.LogEntries)
+        .Any(entry => entry.FollowUpDate.HasValue);
+
+    private bool HasEventFilters =>
+        !string.IsNullOrWhiteSpace(eventSubCategoryFilter) ||
+        !string.IsNullOrWhiteSpace(eventDateFrom) ||
+        !string.IsNullOrWhiteSpace(eventDateTo) ||
+        eventPhotosOnly ||
+        eventInstructionsOnly ||
+        eventSortOrder != "date-desc";
+
+    private List<SubCategory> GetOrderedSubCategories(IEnumerable<SubCategory> subCategories)
+    {
+        var filtered = subCategories;
+        if (Guid.TryParse(eventSubCategoryFilter, out var selectedSubCategoryId))
+        {
+            filtered = filtered.Where(subCategory => subCategory.Id == selectedSubCategoryId);
+        }
+
+        return eventSortOrder switch
+        {
+            "date-asc" => filtered
+                .OrderByDescending(subCategory => GetFilteredLogEntries(subCategory).Count > 0)
+                .ThenBy(subCategory => GetFilteredLogEntries(subCategory).Select(entry => entry.Date).DefaultIfEmpty(DateOnly.MinValue).Min())
+                .ThenBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList(),
+            "photos" => filtered
+                .OrderByDescending(subCategory => GetFilteredLogEntries(subCategory).Any(entry => entry.Photos.Count > 0))
+                .ThenBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList(),
+            "instructions" => filtered
+                .OrderByDescending(subCategory => GetFilteredLogEntries(subCategory).Any(entry => entry.Instructions.Count > 0))
+                .ThenBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList(),
+            "subcategory" => filtered.OrderBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            _ => filtered
+                .OrderByDescending(subCategory => GetFilteredLogEntries(subCategory).Select(entry => entry.Date).DefaultIfEmpty(DateOnly.MinValue).Max())
+                .ThenBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList()
+        };
+    }
+
+    private List<LogEntry> GetFilteredLogEntries(SubCategory subCategory)
+    {
+        IEnumerable<LogEntry> entries = subCategory.LogEntries;
+        if (DateOnly.TryParseExact(eventDateFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fromDate))
+        {
+            entries = entries.Where(entry => entry.Date >= fromDate);
+        }
+        if (DateOnly.TryParseExact(eventDateTo, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var toDate))
+        {
+            entries = entries.Where(entry => entry.Date <= toDate);
+        }
+        if (eventPhotosOnly)
+        {
+            entries = entries.Where(entry => entry.Photos.Count > 0);
+        }
+        if (eventInstructionsOnly)
+        {
+            entries = entries.Where(entry => entry.Instructions.Count > 0);
+        }
+
+        return eventSortOrder switch
+        {
+            "date-asc" => entries.OrderBy(entry => entry.Date).ThenBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            "photos" => entries.OrderByDescending(entry => entry.Photos.Count > 0).ThenByDescending(entry => entry.Date).ToList(),
+            "instructions" => entries.OrderByDescending(entry => entry.Instructions.Count > 0).ThenByDescending(entry => entry.Date).ToList(),
+            _ => entries.OrderByDescending(entry => entry.Date).ThenBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase).ToList()
+        };
+    }
+
+    private int GetFilteredEntryCount(Category category) =>
+        category.SubCategories
+            .Where(subCategory => !Guid.TryParse(eventSubCategoryFilter, out var selectedId) || subCategory.Id == selectedId)
+            .Sum(subCategory => GetFilteredLogEntries(subCategory).Count);
+
+    private void ClearEventFilters()
+    {
+        eventSubCategoryFilter = string.Empty;
+        eventDateFrom = string.Empty;
+        eventDateTo = string.Empty;
+        eventPhotosOnly = false;
+        eventInstructionsOnly = false;
+        eventSortOrder = "date-desc";
+    }
 
     private bool HasCostEntries => categories.Any(category =>
         category.SubCategories.Any(subCategory => subCategory.LogEntries.Any(entry => entry.Cost.HasValue)));
@@ -841,6 +1041,7 @@
                         ContainsSearchText(entry.Brand, query) ||
                         ContainsSearchText(entry.Model, query) ||
                         ContainsSearchText(entry.Specifications, query) ||
+                        entry.Instructions.Any(instruction => ContainsSearchText(instruction.Text, query)) ||
                         ContainsSearchText(category.Name, query) ||
                         ContainsSearchText(subCategory.Name, query))
                     .Select(entry => new SearchResult(category, subCategory, entry))))
@@ -854,12 +1055,14 @@
     private void OpenSearchResult(SearchResult result)
     {
         selectedCategory = result.Category;
+        ClearEventFilters();
         searchQuery = string.Empty;
     }
 
     private void OpenCategorySearchResult(Category category)
     {
         selectedCategory = category;
+        ClearEventFilters();
         searchQuery = string.Empty;
     }
 
@@ -1090,7 +1293,12 @@
         newLogEntry = new NewLogEntryInput
         {
             Date = DateOnly.FromDateTime(DateTime.Today),
-            Title = reminder.Entry.Title
+            Title = reminder.Entry.Title,
+            FollowUpDate = reminder.Entry.RepeatIntervalMonths.HasValue
+                ? DateOnly.FromDateTime(DateTime.Today).AddMonths(reminder.Entry.RepeatIntervalMonths.Value)
+                : null,
+            RepeatIntervalMonths = reminder.Entry.RepeatIntervalMonths,
+            Instructions = reminder.Entry.Instructions.Select(instruction => new LogInstruction { Text = instruction.Text }).ToList()
         };
         photoError = null;
         logEntryError = null;
@@ -1106,6 +1314,7 @@
         {
             Date = entry.Date,
             FollowUpDate = entry.FollowUpDate,
+            RepeatIntervalMonths = entry.RepeatIntervalMonths,
             Title = entry.Title,
             Notes = entry.Notes,
             Brand = entry.Brand ?? string.Empty,
@@ -1113,7 +1322,8 @@
             Specifications = entry.Specifications ?? string.Empty,
             Cost = entry.Cost,
             Mileage = entry.Mileage,
-            Photos = entry.Photos.Select(CloneLogPhoto).ToList()
+            Photos = entry.Photos.Select(CloneLogPhoto).ToList(),
+            Instructions = entry.Instructions.Select(CloneLogInstruction).ToList()
         };
         photoError = null;
         logEntryError = null;
@@ -1195,6 +1405,24 @@
         photoError = null;
     }
 
+    private void AddLogInstruction()
+    {
+        if (newLogEntry.Instructions.Count < MaxInstructionsPerEntry)
+        {
+            newLogEntry.Instructions.Add(new LogInstruction());
+        }
+    }
+
+    private void RemoveLogInstruction(LogInstruction instruction) =>
+        newLogEntry.Instructions.Remove(instruction);
+
+    private static LogInstruction CloneLogInstruction(LogInstruction instruction) => new()
+    {
+        Id = instruction.Id,
+        Text = instruction.Text,
+        IsCompleted = instruction.IsCompleted
+    };
+
     private int GetStoredPhotoDataUrlLengthExcludingEditingEntry() =>
         categories
             .SelectMany(category => category.SubCategories)
@@ -1240,6 +1468,19 @@
             return;
         }
 
+        if (newLogEntry.RepeatIntervalMonths is < 1 or > 120 ||
+            (newLogEntry.RepeatIntervalMonths.HasValue && !newLogEntry.FollowUpDate.HasValue))
+        {
+            logEntryError = "Ange ett uppföljningsdatum och ett intervall mellan 1 och 120 månader.";
+            return;
+        }
+        if (newLogEntry.Instructions.Count > MaxInstructionsPerEntry ||
+            newLogEntry.Instructions.Any(instruction => instruction.Text.Length > MaxInstructionTextLength))
+        {
+            logEntryError = "Instruktionerna överskrider tillåten längd eller antal.";
+            return;
+        }
+
         var isNewEntry = editingLogEntry is null;
         var originalEntry = editingLogEntry is null ? null : CloneLogEntry(editingLogEntry);
         var originalSampleMarker = targetSubCategory.IsSampleData;
@@ -1255,6 +1496,7 @@
 
         entry.Date = newLogEntry.Date;
         entry.FollowUpDate = newLogEntry.FollowUpDate;
+        entry.RepeatIntervalMonths = newLogEntry.FollowUpDate.HasValue ? newLogEntry.RepeatIntervalMonths : null;
         entry.Title = newLogEntry.Title.Trim();
         entry.Notes = newLogEntry.Notes.Trim();
         entry.Cost = newLogEntry.Cost;
@@ -1263,6 +1505,10 @@
         entry.Model = string.IsNullOrWhiteSpace(newLogEntry.Model) ? null : newLogEntry.Model.Trim();
         entry.Specifications = string.IsNullOrWhiteSpace(newLogEntry.Specifications) ? null : newLogEntry.Specifications.Trim();
         entry.Photos = newLogEntry.Photos.Select(CloneLogPhoto).ToList();
+        entry.Instructions = newLogEntry.Instructions
+            .Where(instruction => !string.IsNullOrWhiteSpace(instruction.Text))
+            .Select(instruction => new LogInstruction { Text = instruction.Text.Trim() })
+            .ToList();
         entry.IsSampleData = false;
         if (newLogEntry.Cost.HasValue)
         {
@@ -1304,6 +1550,7 @@
         Id = entry.Id,
         Date = entry.Date,
         FollowUpDate = entry.FollowUpDate,
+        RepeatIntervalMonths = entry.RepeatIntervalMonths,
         Title = entry.Title,
         IsSampleData = entry.IsSampleData,
         Notes = entry.Notes,
@@ -1312,13 +1559,15 @@
         Specifications = entry.Specifications,
         Cost = entry.Cost,
         Mileage = entry.Mileage,
-        Photos = entry.Photos.Select(CloneLogPhoto).ToList()
+        Photos = entry.Photos.Select(CloneLogPhoto).ToList(),
+        Instructions = entry.Instructions.Select(CloneLogInstruction).ToList()
     };
 
     private static void CopyLogEntryValues(LogEntry source, LogEntry destination)
     {
         destination.Date = source.Date;
         destination.FollowUpDate = source.FollowUpDate;
+        destination.RepeatIntervalMonths = source.RepeatIntervalMonths;
         destination.Title = source.Title;
         destination.IsSampleData = source.IsSampleData;
         destination.Notes = source.Notes;
@@ -1328,6 +1577,22 @@
         destination.Cost = source.Cost;
         destination.Mileage = source.Mileage;
         destination.Photos = source.Photos.Select(CloneLogPhoto).ToList();
+        destination.Instructions = source.Instructions.Select(CloneLogInstruction).ToList();
+    }
+
+    private async Task ToggleLogInstruction(LogEntry entry, LogInstruction instruction, ChangeEventArgs args)
+    {
+        var previousValue = instruction.IsCompleted;
+        instruction.IsCompleted = args.Value is bool isChecked && isChecked;
+        try
+        {
+            await LogService.SaveCategoriesAsync(categories);
+        }
+        catch (JSException)
+        {
+            instruction.IsCompleted = previousValue;
+            SetBackupMessage("Instruktionen kunde inte sparas. Kontrollera lagringsutrymmet och försök igen.", true);
+        }
     }
 
     private async Task DeleteLogEntry(SubCategory subCategory, LogEntry entry)
@@ -1404,6 +1669,115 @@
         {
             SetBackupMessage("Kunde inte exportera CSV-filen. Försök igen.", true);
         }
+    }
+
+    private async Task ExportCalendar()
+    {
+        SetBackupMessage(null);
+        try
+        {
+            var calendarLines = new List<string>
+            {
+                "BEGIN:VCALENDAR",
+                "VERSION:2.0",
+                "PRODID:-//Upkeep//Maintenance Calendar//SV",
+                "CALSCALE:GREGORIAN",
+                "METHOD:PUBLISH",
+                "X-WR-CALNAME:Upkeep - Underhåll"
+            };
+            var stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+
+            foreach (var category in categories)
+            {
+                foreach (var subCategory in category.SubCategories)
+                {
+                    foreach (var entry in subCategory.LogEntries.Where(entry => entry.FollowUpDate.HasValue))
+                    {
+                        var dueDate = entry.FollowUpDate!.Value;
+                        var summary = $"{category.Name} · {subCategory.Name}: {entry.Title}";
+                        var descriptionParts = new List<string>();
+                        if (!string.IsNullOrWhiteSpace(entry.Notes))
+                        {
+                            descriptionParts.Add(entry.Notes);
+                        }
+                        if (entry.Instructions.Count > 0)
+                        {
+                            descriptionParts.Add("Instruktioner:\n" + string.Join("\n", entry.Instructions.Select(instruction => "• " + instruction.Text)));
+                        }
+
+                        calendarLines.AddRange(
+                        [
+                            "BEGIN:VEVENT",
+                            $"UID:{entry.Id:N}@upkeep.local",
+                            $"DTSTAMP:{stamp}",
+                            $"DTSTART;VALUE=DATE:{dueDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
+                            $"DTEND;VALUE=DATE:{dueDate.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
+                            $"SUMMARY:{EscapeCalendarText(summary)}",
+                            $"DESCRIPTION:{EscapeCalendarText(string.Join("\n\n", descriptionParts))}"
+                        ]);
+                        if (entry.RepeatIntervalMonths.HasValue)
+                        {
+                            calendarLines.Add($"RRULE:FREQ=MONTHLY;INTERVAL={entry.RepeatIntervalMonths.Value}");
+                        }
+                        calendarLines.AddRange(
+                        [
+                            "BEGIN:VALARM",
+                            "ACTION:DISPLAY",
+                            "TRIGGER:PT0M",
+                            $"DESCRIPTION:{EscapeCalendarText(summary)}",
+                            "END:VALARM",
+                            "END:VEVENT"
+                        ]);
+                    }
+                }
+            }
+
+            calendarLines.Add("END:VCALENDAR");
+            var filename = $"upkeep-kalender-{DateTime.Now:yyyy-MM-dd}.ics";
+            await JS.InvokeVoidAsync(
+                "upkeep.downloadFile",
+                filename,
+                string.Join("\r\n", calendarLines.SelectMany(FoldCalendarLine)) + "\r\n",
+                "text/calendar;charset=utf-8");
+            SetBackupMessage("Kalenderfilen laddades ner. Importera den i kalenderappen för att aktivera aviseringar.");
+        }
+        catch (JSException)
+        {
+            SetBackupMessage("Kunde inte skapa kalenderfilen. Försök igen.", true);
+        }
+    }
+
+    private static string EscapeCalendarText(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace(";", "\\;", StringComparison.Ordinal)
+            .Replace(",", "\\,", StringComparison.Ordinal)
+            .Replace("\r\n", "\\n", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal)
+            .Replace("\r", "\\n", StringComparison.Ordinal);
+
+    private static IEnumerable<string> FoldCalendarLine(string line)
+    {
+        var foldedLines = new List<string>();
+        var currentLine = new StringBuilder();
+        var currentByteCount = 0;
+        foreach (var rune in line.EnumerateRunes())
+        {
+            var value = rune.ToString();
+            var byteCount = Encoding.UTF8.GetByteCount(value);
+            if (currentByteCount + byteCount > 75)
+            {
+                foldedLines.Add(currentLine.ToString());
+                currentLine.Clear();
+                currentLine.Append(' ');
+                currentByteCount = 1;
+            }
+
+            currentLine.Append(value);
+            currentByteCount += byteCount;
+        }
+
+        foldedLines.Add(currentLine.ToString());
+        return foldedLines;
     }
 
     private string BuildCsvExport()
@@ -1586,9 +1960,25 @@
                 {
                     if (entry is null || string.IsNullOrWhiteSpace(entry.Title) || entry.Title.Length > 100 ||
                         entry.Notes?.Length > 2000 || entry.Brand?.Length > 80 || entry.Model?.Length > 80 ||
-                        entry.Specifications?.Length > 300 || entry.Cost < 0 || entry.Mileage < 0)
+                        entry.Specifications?.Length > 300 || entry.Cost < 0 || entry.Mileage < 0 ||
+                        entry.RepeatIntervalMonths is < 1 or > 120 ||
+                        (entry.RepeatIntervalMonths.HasValue && !entry.FollowUpDate.HasValue))
                     {
                         throw new InvalidDataException($"En händelse i ”{subCategory.Name}” innehåller ogiltiga uppgifter.");
+                    }
+
+                    if (entry.Instructions is null || entry.Instructions.Count > MaxInstructionsPerEntry)
+                    {
+                        throw new InvalidDataException($"Händelsen ”{entry.Title}” innehåller för många instruktioner eller saknar instruktioner.");
+                    }
+                    var instructionIds = new HashSet<Guid>();
+                    foreach (var instruction in entry.Instructions)
+                    {
+                        if (instruction is null || instruction.Id == Guid.Empty || !instructionIds.Add(instruction.Id) ||
+                            string.IsNullOrWhiteSpace(instruction.Text) || instruction.Text.Length > MaxInstructionTextLength)
+                        {
+                            throw new InvalidDataException($"Händelsen ”{entry.Title}” innehåller en ogiltig instruktion.");
+                        }
                     }
 
                     if (entry.Photos is null || entry.Photos.Count > MaxPhotosPerEntry)
@@ -1728,6 +2118,9 @@
 
         public DateOnly? FollowUpDate { get; set; }
 
+        [System.ComponentModel.DataAnnotations.Range(1, 120, ErrorMessage = "Ange ett intervall mellan 1 och 120 månader.")]
+        public int? RepeatIntervalMonths { get; set; }
+
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Skriv vad som gjordes.")]
         [System.ComponentModel.DataAnnotations.StringLength(100, ErrorMessage = "Händelsen får vara högst 100 tecken.")]
         public string Title { get; set; } = string.Empty;
@@ -1751,6 +2144,8 @@
         public int? Mileage { get; set; }
 
         public List<LogPhoto> Photos { get; set; } = [];
+
+        public List<LogInstruction> Instructions { get; set; } = [];
     }
 
     private sealed record MaintenanceReminder(Category Category, SubCategory SubCategory, LogEntry Entry);

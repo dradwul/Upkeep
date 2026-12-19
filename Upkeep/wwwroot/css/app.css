@@ -796,6 +796,64 @@ a {
     font-size: 13px;
 }
 
+.event-filter-section {
+    margin: 14px 0;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+}
+
+.event-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.event-filter-grid label {
+    display: grid;
+    gap: 5px;
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
+.event-filter-grid input,
+.event-filter-grid select {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    background: var(--color-background);
+    color: var(--color-text);
+    font-size: 12px;
+}
+
+.event-filter-toggles {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+}
+
+.event-filter-toggles label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.event-filter-toggles input {
+    accent-color: var(--color-accent);
+}
+
+.calendar-export-help {
+    color: var(--color-muted);
+    font-size: 10px;
+}
+
 .add-log-button {
     flex: 0 0 auto;
 }
@@ -837,6 +895,34 @@ a {
 
 .log-entry-copy .follow-up-date {
     color: var(--color-accent);
+}
+
+.log-instruction-list {
+    margin: 9px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 5px;
+    list-style: none;
+}
+
+.log-instruction-list label {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: var(--color-text);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.log-instruction-list input {
+    flex: 0 0 auto;
+    margin: 2px 0 0;
+    accent-color: var(--color-accent);
+}
+
+.log-instruction-list .is-completed span {
+    color: var(--color-muted);
+    text-decoration: line-through;
 }
 
 .log-photo-grid,
@@ -942,6 +1028,41 @@ a {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+}
+
+.instruction-editor {
+    margin: 4px 0 14px;
+}
+
+.instruction-editor .section-heading {
+    margin-bottom: 8px;
+}
+
+.instruction-editor .section-heading h3 {
+    margin: 0;
+    font: 700 14px/1.3 var(--font-heading);
+}
+
+.instruction-editor-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 8px;
+}
+
+.category-modal .instruction-editor-row input {
+    margin-bottom: 8px;
+}
+
+.field-help {
+    margin: -10px 0 14px;
+    color: var(--color-muted);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.instruction-editor .field-help {
+    margin: 0;
 }
 
 .detail-empty {
@@ -1160,6 +1281,11 @@ select:focus-visible {
         justify-content: flex-end;
         flex-wrap: wrap;
         gap: 8px 12px;
+    }
+
+    .calendar-export-help {
+        flex-basis: 100%;
+        text-align: right;
     }
 
     .section-heading:has(.backup-actions) {
