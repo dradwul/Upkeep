@@ -1,4 +1,74 @@
 window.upkeep = {
+    registerServiceWorkerUpdates() {
+        if (!("serviceWorker" in navigator)) {
+            return;
+        }
+
+        const notice = document.getElementById("app-update-notice");
+        const reloadButton = document.getElementById("app-update-reload");
+        if (!notice || !reloadButton) {
+            console.error("PWA update notice elements are missing.");
+            return;
+        }
+
+        let registration;
+        let isReloading = false;
+        const showNotice = () => {
+            notice.hidden = false;
+        };
+
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (isReloading) {
+                window.location.reload();
+            }
+        });
+
+        reloadButton.addEventListener("click", () => {
+            if (isReloading) {
+                return;
+            }
+
+            isReloading = true;
+            const waitingWorker = registration && registration.waiting;
+            if (!waitingWorker) {
+                window.location.reload();
+                return;
+            }
+
+            try {
+                waitingWorker.postMessage({ type: "SKIP_WAITING" });
+            } catch (error) {
+                isReloading = false;
+                console.error("Could not activate the pending PWA update.", error);
+            }
+        });
+
+        navigator.serviceWorker.register("service-worker.js", { updateViaCache: "none" })
+            .then(currentRegistration => {
+                registration = currentRegistration;
+                if (registration.waiting && navigator.serviceWorker.controller) {
+                    showNotice();
+                }
+
+                registration.addEventListener("updatefound", () => {
+                    const installingWorker = registration.installing;
+                    if (!installingWorker) {
+                        return;
+                    }
+
+                    installingWorker.addEventListener("statechange", () => {
+                        if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
+                            showNotice();
+                        }
+                    });
+                });
+
+                return registration.update();
+            })
+            .catch(error => {
+                console.error("Could not check for a PWA update.", error);
+            });
+    },
     async resizePhoto(bytes, contentType) {
         const bitmap = await createImageBitmap(new Blob([bytes], { type: contentType }));
         const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));

@@ -21,6 +21,8 @@ Tasks and maintenance entries can include a follow-up date, a repeat interval in
 
 Use **Verktyg** > **Ladda ner kalenderfil** to export scheduled follow-ups as a timestamped `.ics` file, including daily, monthly, or yearly recurrence rules and a calendar alarm. Import the file into your phone's calendar app to receive its notifications. This is a one-time export, not a live calendar sync: export and import the file again when you change schedules. Reminder delivery depends on the calendar app's import and notification settings. Backup, CSV, restore, and sample-data actions are also grouped under **Verktyg**.
 
+When a newer published PWA version is ready, the app displays a small **Ladda om** prompt. Selecting it activates the waiting service worker and reloads Upkeep. There is no permanent version number on the dashboard; the prompt appears only when an update is available. See [CHANGELOG.md](CHANGELOG.md) for release history.
+
 See [ROADMAP.md](ROADMAP.md) for planned task workflow, recurrence, interface, and
 family-sharing work. Push notifications remain a later phase because reliable
 delivery requires a backend; the current static app and local browser storage

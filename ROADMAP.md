@@ -145,6 +145,17 @@ handling; the current static PWA and local storage cannot notify reliably while
 the app is closed. Calendar export remains a manual alternative in the
 meantime.
 
+## Cross-cutting: PWA version updates
+
+- [x] Detect a waiting service worker and show a small Swedish reload prompt.
+- [x] Activate the waiting worker only after the user chooses **Ladda om**, then
+  reload the app after the new worker takes control.
+- [x] Keep the dashboard free of a permanent version label; use
+  [CHANGELOG.md](CHANGELOG.md) for release history.
+
+**Acceptance:** [x] A previously installed app can see when a new release is
+ready, choose when to reload, and continue using the current version until then.
+
 ## Cross-cutting checks
 
 - [ ] Keep JSON backup export/restore tested whenever the data model changes.

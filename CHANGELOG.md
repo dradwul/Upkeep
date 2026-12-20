@@ -6,6 +6,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Add a discreet PWA update prompt that lets users activate a waiting service worker and reload when convenient.
 - Model categories as asset types and their subcategories as individual assets; move entries (including complete recurrence series) between assets and show checklist progress.
 - Replace legacy sample-only car and home organization with a vehicle/home asset and example maintenance tasks, while leaving user-created data in place.
 - Add open tasks with optional due dates, explicit overdue/completed states, preserved recurring occurrences, and version 2 backups with version 1 migration.
