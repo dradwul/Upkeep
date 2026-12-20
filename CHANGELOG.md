@@ -6,6 +6,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Add open tasks with optional due dates, explicit overdue/completed states, preserved recurring occurrences, and version 2 backups with version 1 migration.
 - Update .NET 10 WebAssembly dependencies to 10.0.16 to address CVE-2026-136568.
 - Support editable day, month, and year recurrence intervals with legacy-data migration; export matching calendar recurrence rules and alarms in timestamped `.ics` files.
 - Group backup, CSV, restore, calendar, and sample-data actions under an icon-labeled tools menu.
@@ -18,6 +19,6 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 - Summarize recorded maintenance costs by category and selectable year.
 - Export the maintenance logbook as a UTF-8, semicolon-delimited CSV spreadsheet with Swedish column names and formula-like text escaped.
 - Search log entries by title, notes, brand, model, specifications, category, or subcategory, and open a result's category.
-- Register completed maintenance directly from a reminder. Saving creates a new log entry and clears the old follow-up date; cancelling leaves the reminder unchanged.
+- Register completed maintenance directly from a reminder. Completing an occurrence records its completion date and keeps its original due date; recurring tasks create a new open occurrence.
 - Optional follow-up dates with a dashboard list for overdue items and items due within 30 days.
 - JSON backup export and validated restore, plus editing and deletion for log entries and subcategories.

@@ -232,7 +232,7 @@
         {
             <section class="reminders-section" aria-labelledby="reminders-heading">
                 <div class="section-heading">
-                    <h2 id="reminders-heading">Att följa upp</h2>
+                    <h2 id="reminders-heading">Att göra</h2>
                 </div>
                 <div class="reminder-list">
                     @foreach (var reminder in reminders)
@@ -242,8 +242,10 @@
                                 <span class="reminder-title">@reminder.Entry.Title</span>
                                 <span class="reminder-location">@reminder.Category.Name · @reminder.SubCategory.Name</span>
                             </span>
-                            <span class="reminder-date @(reminder.Entry.FollowUpDate < DateOnly.FromDateTime(DateTime.Today) ? "is-overdue" : "")">
-                                @GetReminderStatus(reminder.Entry.FollowUpDate!.Value)
+                            <span class="reminder-date @(reminder.Entry.FollowUpDate is { } dueDate && dueDate < DateOnly.FromDateTime(DateTime.Today) ? "is-overdue" : reminder.Entry.FollowUpDate.HasValue ? "" : "is-undated")">
+                                @(reminder.Entry.FollowUpDate is { } date
+                                    ? GetReminderStatus(date)
+                                    : "Utan datum · inte klart")
                             </span>
                             <span class="reminder-actions">
                                 <button class="text-button" type="button" @onclick="() => SelectCategory(reminder.Category)">Visa</button>
@@ -370,7 +372,7 @@
                                             {
                                                 <article class="log-entry">
                                                     <time class="log-date" datetime="@entry.Date.ToString("yyyy-MM-dd")">
-                                                        @entry.Date.ToString("yyyy-MM-dd", SwedishCulture)
+                                                        @(entry.IsTask && !entry.IsCompleted ? "Skapad · " : "")@entry.Date.ToString("yyyy-MM-dd", SwedishCulture)
                                                     </time>
                                                     <div class="log-entry-copy">
                                                         <h4>@entry.Title</h4>
@@ -382,14 +384,10 @@
                                                         {
                                                             <p class="log-entry-meta">@details</p>
                                                         }
-                                                        @if (entry.FollowUpDate.HasValue)
+                                                        @if (entry.IsTask)
                                                         {
-                                                            <p class="follow-up-date">
-                                                                Följ upp: @entry.FollowUpDate.Value.ToString("yyyy-MM-dd", SwedishCulture)
-                                                                @if (entry.RepeatIntervalValue.HasValue)
-                                                                {
-                                                                    <span> · @GetRepeatFrequencyLabel(entry)</span>
-                                                                }
+                                                            <p class="task-status @(entry.IsCompleted ? "is-completed" : entry.FollowUpDate is { } taskDate && taskDate < DateOnly.FromDateTime(DateTime.Today) ? "is-overdue" : "")">
+                                                                @GetTaskStatus(entry)
                                                             </p>
                                                         }
                                                         @if (entry.Instructions.Count > 0)
@@ -419,6 +417,10 @@
                                                         }
                                                     </div>
                                                     <div class="log-entry-actions">
+                                                        @if (entry.IsTask && !entry.IsCompleted)
+                                                        {
+                                                            <button class="text-button task-complete-button" type="button" @onclick="() => OpenCompleteReminder(new MaintenanceReminder(selectedCategory, subCategory, entry))">Klart</button>
+                                                        }
                                                         <button class="text-button row-action" type="button" aria-label="Redigera händelse @entry.Title" @onclick="() => OpenEditLogEntry(subCategory, entry)">
                                                             <i data-lucide="pencil" aria-hidden="true"></i>
                                                         </button>
@@ -577,31 +579,53 @@
             </div>
             <EditForm Model="newLogEntry" OnValidSubmit="CreateLogEntry">
                 <DataAnnotationsValidator />
-                <label for="entry-date">Datum</label>
+                <label for="entry-date">@(completingReminder is not null ? "Utfört datum" : newLogEntry.IsTask && !newLogEntry.IsCompleted ? "Skapad datum" : "Datum")</label>
                 <InputDate id="entry-date" @bind-Value="newLogEntry.Date" />
 
-                <label for="entry-follow-up-date">@(completingReminder is null ? "Följ upp (valfritt)" : "Nästa uppföljning (valfritt)")</label>
-                <InputDate id="entry-follow-up-date" @bind-Value="newLogEntry.FollowUpDate" />
+                @if (completingReminder is null)
+                {
+                    <label class="form-checkbox">
+                        <InputCheckbox @bind-Value="newLogEntry.IsTask" disabled="@newLogEntry.IsCompleted" />
+                        Detta ska göras och vara öppet tills det markeras klart
+                    </label>
+                    @if (newLogEntry.IsTask)
+                    {
+                        <label class="form-checkbox">
+                            <InputCheckbox @bind-Value="newLogEntry.HasFollowUpDate" />
+                            Ange ett uppföljningsdatum
+                        </label>
+                    }
+                }
 
-                <div class="entry-repeat-fields">
-                    <div>
-                        <label for="entry-repeat-interval">Upprepa var (valfritt)</label>
-                        <InputNumber id="entry-repeat-interval"
-                                     @bind-Value="newLogEntry.RepeatIntervalValue"
-                                     min="@GetMinimumRepeatIntervalValue()"
-                                     max="@GetMaximumRepeatIntervalValue()"
-                                     step="@GetRepeatIntervalStep()" />
+                @if (newLogEntry.IsTask && newLogEntry.HasFollowUpDate)
+                {
+                    <label for="entry-follow-up-date">@(completingReminder is null ? "Uppföljningsdatum" : "Nästa uppföljning")</label>
+                    <InputDate id="entry-follow-up-date" @bind-Value="newLogEntry.FollowUpDate" />
+
+                    <div class="entry-repeat-fields">
+                        <div>
+                            <label for="entry-repeat-interval">Upprepa var (valfritt)</label>
+                            <InputNumber id="entry-repeat-interval"
+                                         @bind-Value="newLogEntry.RepeatIntervalValue"
+                                         min="@GetMinimumRepeatIntervalValue()"
+                                         max="@GetMaximumRepeatIntervalValue()"
+                                         step="@GetRepeatIntervalStep()" />
+                        </div>
+                        <div>
+                            <label for="entry-repeat-unit">Enhet</label>
+                            <InputSelect id="entry-repeat-unit" @bind-Value="newLogEntry.RepeatIntervalUnit">
+                                <option value="@RepeatIntervalUnit.Days">dagar</option>
+                                <option value="@RepeatIntervalUnit.Months">månader</option>
+                                <option value="@RepeatIntervalUnit.Years">år</option>
+                            </InputSelect>
+                        </div>
                     </div>
-                    <div>
-                        <label for="entry-repeat-unit">Enhet</label>
-                        <InputSelect id="entry-repeat-unit" @bind-Value="newLogEntry.RepeatIntervalUnit">
-                            <option value="@RepeatIntervalUnit.Days">dagar</option>
-                            <option value="@RepeatIntervalUnit.Months">månader</option>
-                            <option value="@RepeatIntervalUnit.Years">år</option>
-                        </InputSelect>
-                    </div>
-                </div>
-                <p class="field-help">Ange även ett uppföljningsdatum. Månader är förvalt; år kan anges i steg om 0,25.</p>
+                    <p class="field-help">Månader är förvalt; år kan anges i steg om 0,25.</p>
+                }
+                else if (completingReminder is null && newLogEntry.IsTask)
+                {
+                    <p class="field-help">Uppgiften visas som ogjord tills du markerar den som klar.</p>
+                }
 
                 <label for="entry-title">Händelse</label>
                 <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="Till exempel Taket omlagt" maxlength="100" />
@@ -683,7 +707,7 @@
 
                 <div class="modal-actions">
                     <button class="secondary-button" type="button" @onclick="CloseAddLogEntry">Avbryt</button>
-                    <button class="primary-button" type="submit">@(completingReminder is not null ? "Spara och avsluta" : editingLogEntry is null ? "Spara händelse" : "Spara ändringar")</button>
+                    <button class="primary-button" type="submit">@(completingReminder is not null ? "Markera som klar" : editingLogEntry is null ? "Spara händelse" : "Spara ändringar")</button>
                 </div>
             </EditForm>
         </section>
@@ -874,7 +898,7 @@
     private bool HasScheduledEntries => categories
         .SelectMany(category => category.SubCategories)
         .SelectMany(subCategory => subCategory.LogEntries)
-        .Any(entry => entry.FollowUpDate.HasValue);
+        .Any(entry => entry.IsTask && !entry.IsCompleted && entry.FollowUpDate.HasValue);
 
     private static bool MigrateLegacyRepeatIntervals(IEnumerable<Category> sourceCategories)
     {
@@ -887,11 +911,44 @@
                 entry.RepeatIntervalValue = entry.RepeatIntervalMonths.Value;
                 entry.RepeatIntervalUnit = RepeatIntervalUnit.Months;
                 changed = true;
+
+                if (!entry.FollowUpDate.HasValue)
+                {
+                    entry.IsTask = true;
+                    entry.IsCompleted = true;
+                    entry.CompletedDate ??= entry.Date;
+                }
             }
 
             if (entry.RepeatIntervalMonths.HasValue)
             {
                 entry.RepeatIntervalMonths = null;
+                changed = true;
+            }
+
+            if (entry.RepeatIntervalValue.HasValue && !entry.FollowUpDate.HasValue && !entry.IsTask)
+            {
+                entry.IsTask = true;
+                entry.IsCompleted = true;
+                entry.CompletedDate ??= entry.Date;
+                changed = true;
+            }
+
+            if (entry.FollowUpDate.HasValue && !entry.IsTask)
+            {
+                entry.IsTask = true;
+                changed = true;
+            }
+
+            if (entry.IsCompleted && !entry.CompletedDate.HasValue)
+            {
+                entry.CompletedDate = entry.Date;
+                changed = true;
+            }
+
+            if (entry.IsTask && entry.RepeatIntervalValue.HasValue && !entry.RecurrenceSeriesId.HasValue)
+            {
+                entry.RecurrenceSeriesId = entry.Id;
                 changed = true;
             }
         }
@@ -1230,10 +1287,44 @@
         return categories
             .SelectMany(category => category.SubCategories.SelectMany(subCategory =>
                 subCategory.LogEntries
-                    .Where(entry => entry.FollowUpDate.HasValue && entry.FollowUpDate.Value <= lastReminderDate)
+                    .Where(entry => entry.IsTask && !entry.IsCompleted &&
+                        (!entry.FollowUpDate.HasValue || entry.FollowUpDate.Value <= lastReminderDate))
                     .Select(entry => new MaintenanceReminder(category, subCategory, entry))))
-            .OrderBy(reminder => reminder.Entry.FollowUpDate)
+            .OrderBy(reminder => reminder.Entry.FollowUpDate.HasValue ? 0 : 1)
+            .ThenBy(reminder => reminder.Entry.FollowUpDate)
             .ToList();
+    }
+
+    private static string GetTaskStatus(LogEntry entry)
+    {
+        if (entry.IsCompleted)
+        {
+            var completedDate = entry.CompletedDate ?? entry.Date;
+            var completedStatus = $"Klart · {completedDate.ToString("yyyy-MM-dd", SwedishCulture)}";
+            return entry.FollowUpDate is { } plannedDate
+                ? $"{completedStatus} · Planerat {plannedDate.ToString("yyyy-MM-dd", SwedishCulture)}"
+                : completedStatus;
+        }
+
+        if (entry.FollowUpDate is not { } dueDate)
+        {
+            return "Inte klart · utan datum";
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (dueDate < today)
+        {
+            return $"Försenad · {dueDate.ToString("yyyy-MM-dd", SwedishCulture)}";
+        }
+        if (dueDate == today)
+        {
+            return "Ska göras idag";
+        }
+
+        var status = $"Ska göras · {dueDate.ToString("yyyy-MM-dd", SwedishCulture)}";
+        return entry.RepeatIntervalValue.HasValue
+            ? $"{status} · {GetRepeatFrequencyLabel(entry)}"
+            : status;
     }
 
     private static string GetReminderStatus(DateOnly date)
@@ -1447,19 +1538,32 @@
         targetSubCategory = reminder.SubCategory;
         editingLogEntry = null;
         completingReminder = reminder.Entry;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var recurrenceBaseDate = reminder.Entry.FollowUpDate is { } dueDate && dueDate > today
+            ? dueDate
+            : today;
         newLogEntry = new NewLogEntryInput
         {
-            Date = DateOnly.FromDateTime(DateTime.Today),
+            Date = today,
+            IsTask = true,
+            HasFollowUpDate = reminder.Entry.RepeatIntervalValue.HasValue,
             Title = reminder.Entry.Title,
             FollowUpDate = reminder.Entry.RepeatIntervalValue.HasValue
                 ? AddRepeatInterval(
-                    DateOnly.FromDateTime(DateTime.Today),
+                    recurrenceBaseDate,
                     reminder.Entry.RepeatIntervalValue.Value,
                     reminder.Entry.RepeatIntervalUnit)
                 : null,
             RepeatIntervalValue = reminder.Entry.RepeatIntervalValue,
             RepeatIntervalUnit = reminder.Entry.RepeatIntervalUnit,
-            Instructions = reminder.Entry.Instructions.Select(instruction => new LogInstruction { Text = instruction.Text }).ToList()
+            Notes = reminder.Entry.Notes,
+            Brand = reminder.Entry.Brand ?? string.Empty,
+            Model = reminder.Entry.Model ?? string.Empty,
+            Specifications = reminder.Entry.Specifications ?? string.Empty,
+            Cost = reminder.Entry.Cost,
+            Mileage = reminder.Entry.Mileage,
+            Photos = reminder.Entry.Photos.Select(CloneLogPhoto).ToList(),
+            Instructions = reminder.Entry.Instructions.Select(CloneLogInstruction).ToList()
         };
         photoError = null;
         logEntryError = null;
@@ -1474,6 +1578,9 @@
         newLogEntry = new NewLogEntryInput
         {
             Date = entry.Date,
+            IsTask = entry.IsTask,
+            IsCompleted = entry.IsCompleted,
+            HasFollowUpDate = entry.FollowUpDate.HasValue,
             FollowUpDate = entry.FollowUpDate,
             RepeatIntervalValue = entry.RepeatIntervalValue,
             RepeatIntervalUnit = entry.RepeatIntervalUnit,
@@ -1589,7 +1696,9 @@
         categories
             .SelectMany(category => category.SubCategories)
             .SelectMany(subCategory => subCategory.LogEntries)
-            .Where(entry => editingLogEntry is null || entry.Id != editingLogEntry.Id)
+            .Where(entry =>
+                (editingLogEntry is null || entry.Id != editingLogEntry.Id) &&
+                (completingReminder is null || entry.Id != completingReminder.Id))
             .SelectMany(entry => entry.Photos)
             .Sum(photo => photo.DataUrl.Length);
 
@@ -1630,8 +1739,14 @@
             return;
         }
 
-        if (newLogEntry.RepeatIntervalValue.HasValue &&
-            (!newLogEntry.FollowUpDate.HasValue ||
+        var hasFollowUpDate = newLogEntry.IsTask && newLogEntry.HasFollowUpDate;
+        if (hasFollowUpDate && !newLogEntry.FollowUpDate.HasValue)
+        {
+            logEntryError = "Ange ett datum eller avmarkera uppföljningsdatum.";
+            return;
+        }
+        if (hasFollowUpDate && newLogEntry.RepeatIntervalValue.HasValue &&
+            (!hasFollowUpDate ||
              !IsValidRepeatInterval(newLogEntry.RepeatIntervalValue, newLogEntry.RepeatIntervalUnit)))
         {
             logEntryError = "Ange ett uppföljningsdatum och ett giltigt intervall för vald enhet.";
@@ -1644,12 +1759,14 @@
             return;
         }
 
-        var isNewEntry = editingLogEntry is null;
-        var originalEntry = editingLogEntry is null ? null : CloneLogEntry(editingLogEntry);
+        var isCompletingTask = completingReminder is not null;
+        var isNewEntry = editingLogEntry is null && !isCompletingTask;
+        var entry = completingReminder ?? editingLogEntry ?? new LogEntry();
+        var originalEntry = isNewEntry ? null : CloneLogEntry(entry);
+        var taskTemplate = isCompletingTask ? CloneLogEntry(entry) : null;
         var originalSampleMarker = targetSubCategory.IsSampleData;
-        var originalFollowUpDate = completingReminder?.FollowUpDate;
         var originalCostYear = selectedCostYear;
-        var entry = editingLogEntry ?? new LogEntry();
+        LogEntry? nextTask = null;
         if (isNewEntry)
         {
             targetSubCategory.IsSampleData = false;
@@ -1657,32 +1774,59 @@
             targetSubCategory.LogEntries.Add(entry);
         }
 
-        entry.Date = newLogEntry.Date;
-        entry.FollowUpDate = newLogEntry.FollowUpDate;
-        entry.RepeatIntervalValue = newLogEntry.FollowUpDate.HasValue ? newLogEntry.RepeatIntervalValue : null;
-        entry.RepeatIntervalUnit = newLogEntry.RepeatIntervalUnit;
-        entry.RepeatIntervalMonths = null;
-        entry.Title = newLogEntry.Title.Trim();
-        entry.Notes = newLogEntry.Notes.Trim();
-        entry.Cost = newLogEntry.Cost;
-        entry.Mileage = newLogEntry.Mileage;
-        entry.Brand = string.IsNullOrWhiteSpace(newLogEntry.Brand) ? null : newLogEntry.Brand.Trim();
-        entry.Model = string.IsNullOrWhiteSpace(newLogEntry.Model) ? null : newLogEntry.Model.Trim();
-        entry.Specifications = string.IsNullOrWhiteSpace(newLogEntry.Specifications) ? null : newLogEntry.Specifications.Trim();
-        entry.Photos = newLogEntry.Photos.Select(CloneLogPhoto).ToList();
-        entry.Instructions = newLogEntry.Instructions
-            .Where(instruction => !string.IsNullOrWhiteSpace(instruction.Text))
-            .Select(instruction => new LogInstruction { Text = instruction.Text.Trim() })
-            .ToList();
+        if (isCompletingTask)
+        {
+            entry.Date = newLogEntry.Date;
+            entry.IsTask = true;
+            entry.IsCompleted = true;
+            entry.CompletedDate = newLogEntry.Date;
+            entry.RecurrenceSeriesId = taskTemplate!.RecurrenceSeriesId ??
+                (taskTemplate.RepeatIntervalValue.HasValue ? taskTemplate.Id : null);
+            ApplyLogEntryDetails(entry, newLogEntry, markInstructionsCompleted: true);
+
+            if (newLogEntry.RepeatIntervalValue.HasValue)
+            {
+                nextTask = CloneLogEntry(taskTemplate);
+                nextTask.Id = Guid.NewGuid();
+                nextTask.Date = newLogEntry.Date;
+                nextTask.FollowUpDate = newLogEntry.FollowUpDate;
+                nextTask.RepeatIntervalValue = newLogEntry.RepeatIntervalValue;
+                nextTask.RepeatIntervalUnit = newLogEntry.RepeatIntervalUnit;
+                nextTask.RecurrenceSeriesId = entry.RecurrenceSeriesId ?? taskTemplate.Id;
+                nextTask.IsTask = true;
+                nextTask.IsCompleted = false;
+                nextTask.CompletedDate = null;
+                nextTask.IsSampleData = false;
+                nextTask.Cost = null;
+                nextTask.Mileage = null;
+                nextTask.Instructions = taskTemplate.Instructions
+                    .Where(instruction => !string.IsNullOrWhiteSpace(instruction.Text))
+                    .Select(instruction => new LogInstruction { Text = instruction.Text.Trim() })
+                    .ToList();
+                targetSubCategory.LogEntries.Add(nextTask);
+            }
+        }
+        else
+        {
+            entry.Date = newLogEntry.Date;
+            entry.FollowUpDate = hasFollowUpDate ? newLogEntry.FollowUpDate : null;
+            entry.RepeatIntervalValue = hasFollowUpDate ? newLogEntry.RepeatIntervalValue : null;
+            entry.RepeatIntervalUnit = newLogEntry.RepeatIntervalUnit;
+            entry.RepeatIntervalMonths = null;
+            entry.IsTask = newLogEntry.IsTask;
+            entry.IsCompleted = editingLogEntry?.IsCompleted ?? false;
+            entry.CompletedDate = entry.IsCompleted ? newLogEntry.Date : null;
+            entry.RecurrenceSeriesId = entry.IsTask && entry.RepeatIntervalValue.HasValue
+                ? entry.RecurrenceSeriesId ?? entry.Id
+                : null;
+            ApplyLogEntryDetails(entry, newLogEntry, markInstructionsCompleted: false);
+        }
         entry.IsSampleData = false;
         if (newLogEntry.Cost.HasValue)
         {
             selectedCostYear = newLogEntry.Date.Year;
         }
-        if (completingReminder is not null)
-        {
-            completingReminder.FollowUpDate = null;
-        }
+
         try
         {
             await LogService.SaveCategoriesAsync(categories);
@@ -1699,9 +1843,9 @@
             {
                 CopyLogEntryValues(originalEntry, entry);
             }
-            if (completingReminder is not null)
+            if (nextTask is not null)
             {
-                completingReminder.FollowUpDate = originalFollowUpDate;
+                targetSubCategory.LogEntries.Remove(nextTask);
             }
             selectedCostYear = originalCostYear;
             logEntryError = "Händelsen kunde inte sparas. Lagringsutrymmet kan vara fullt; ta bort foton eller exportera en backup.";
@@ -1710,13 +1854,40 @@
         CloseAddLogEntry();
     }
 
+    private static void ApplyLogEntryDetails(
+        LogEntry entry,
+        NewLogEntryInput input,
+        bool markInstructionsCompleted)
+    {
+        entry.Title = input.Title.Trim();
+        entry.Notes = input.Notes.Trim();
+        entry.Cost = input.Cost;
+        entry.Mileage = input.Mileage;
+        entry.Brand = string.IsNullOrWhiteSpace(input.Brand) ? null : input.Brand.Trim();
+        entry.Model = string.IsNullOrWhiteSpace(input.Model) ? null : input.Model.Trim();
+        entry.Specifications = string.IsNullOrWhiteSpace(input.Specifications) ? null : input.Specifications.Trim();
+        entry.Photos = input.Photos.Select(CloneLogPhoto).ToList();
+        entry.Instructions = input.Instructions
+            .Where(instruction => !string.IsNullOrWhiteSpace(instruction.Text))
+            .Select(instruction => new LogInstruction
+            {
+                Text = instruction.Text.Trim(),
+                IsCompleted = markInstructionsCompleted
+            })
+            .ToList();
+    }
+
     private static LogEntry CloneLogEntry(LogEntry entry) => new()
     {
         Id = entry.Id,
         Date = entry.Date,
         FollowUpDate = entry.FollowUpDate,
+        IsTask = entry.IsTask,
+        IsCompleted = entry.IsCompleted,
+        CompletedDate = entry.CompletedDate,
         RepeatIntervalValue = entry.RepeatIntervalValue,
         RepeatIntervalUnit = entry.RepeatIntervalUnit,
+        RecurrenceSeriesId = entry.RecurrenceSeriesId,
         RepeatIntervalMonths = entry.RepeatIntervalMonths,
         Title = entry.Title,
         IsSampleData = entry.IsSampleData,
@@ -1734,8 +1905,12 @@
     {
         destination.Date = source.Date;
         destination.FollowUpDate = source.FollowUpDate;
+        destination.IsTask = source.IsTask;
+        destination.IsCompleted = source.IsCompleted;
+        destination.CompletedDate = source.CompletedDate;
         destination.RepeatIntervalValue = source.RepeatIntervalValue;
         destination.RepeatIntervalUnit = source.RepeatIntervalUnit;
+        destination.RecurrenceSeriesId = source.RecurrenceSeriesId;
         destination.RepeatIntervalMonths = source.RepeatIntervalMonths;
         destination.Title = source.Title;
         destination.IsSampleData = source.IsSampleData;
@@ -1860,7 +2035,8 @@
             {
                 foreach (var subCategory in category.SubCategories)
                 {
-                    foreach (var entry in subCategory.LogEntries.Where(entry => entry.FollowUpDate.HasValue))
+                    foreach (var entry in subCategory.LogEntries.Where(entry =>
+                        entry.IsTask && !entry.IsCompleted && entry.FollowUpDate.HasValue))
                     {
                         var dueDate = entry.FollowUpDate!.Value;
                         var summary = $"{category.Name} · {subCategory.Name}: {entry.Title}";
@@ -2033,6 +2209,8 @@
             var backup = await JsonSerializer.DeserializeAsync<LogBackup>(stream, BackupJsonOptions);
             ValidateBackup(backup);
             MigrateLegacyRepeatIntervals(backup!.Categories);
+            backup.FormatVersion = 2;
+            ValidateBackup(backup);
 
             var confirmed = await JS.InvokeAsync<bool>(
                 "confirm",
@@ -2073,10 +2251,11 @@
 
     private static void ValidateBackup(LogBackup? backup)
     {
-        if (backup is null || backup.FormatVersion != 1)
+        if (backup is null || backup.FormatVersion is < 1 or > 2)
         {
             throw new InvalidDataException("Säkerhetskopian har ett format som inte stöds.");
         }
+        var isLegacyFormat = backup.FormatVersion == 1;
         if (backup.Categories is null || backup.Categories.Count > 200)
         {
             throw new InvalidDataException("Säkerhetskopian innehåller för många kategorier eller saknar kategorier.");
@@ -2134,10 +2313,20 @@
                         entry.Specifications?.Length > 300 || entry.Cost < 0 || entry.Mileage < 0 ||
                         !Enum.IsDefined(entry.RepeatIntervalUnit) ||
                         (entry.RepeatIntervalMonths.HasValue &&
-                            (entry.RepeatIntervalMonths is < 1 or > 120 || !entry.FollowUpDate.HasValue)) ||
+                            (entry.RepeatIntervalMonths is < 1 or > 120 ||
+                             (!isLegacyFormat && !entry.FollowUpDate.HasValue))) ||
                         (entry.RepeatIntervalValue.HasValue &&
-                            (!entry.FollowUpDate.HasValue ||
-                             !IsValidRepeatInterval(entry.RepeatIntervalValue, entry.RepeatIntervalUnit))))
+                            (!IsValidRepeatInterval(entry.RepeatIntervalValue, entry.RepeatIntervalUnit) ||
+                             (!isLegacyFormat &&
+                                (!entry.IsTask ||
+                                 (!entry.FollowUpDate.HasValue && !entry.IsCompleted) ||
+                                 (entry.IsCompleted && !entry.CompletedDate.HasValue))))) ||
+                        (!isLegacyFormat &&
+                            ((entry.IsCompleted && (!entry.IsTask || !entry.CompletedDate.HasValue)) ||
+                             (!entry.IsCompleted && entry.CompletedDate.HasValue) ||
+                             (entry.FollowUpDate.HasValue && !entry.IsTask) ||
+                             entry.RecurrenceSeriesId == Guid.Empty ||
+                             (entry.RecurrenceSeriesId.HasValue && !entry.RepeatIntervalValue.HasValue))))
                     {
                         throw new InvalidDataException($"En händelse i ”{subCategory.Name}” innehåller ogiltiga uppgifter.");
                     }
@@ -2290,6 +2479,12 @@
     private sealed class NewLogEntryInput
     {
         public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+
+        public bool IsTask { get; set; }
+
+        public bool IsCompleted { get; set; }
+
+        public bool HasFollowUpDate { get; set; }
 
         public DateOnly? FollowUpDate { get; set; }
 

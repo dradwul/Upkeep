@@ -8,111 +8,114 @@ should be split into small, independently verifiable commits.
 
 Address requests 1 and 3.
 
-- Distinguish an open task from a completed maintenance log entry.
-- Allow an open task to have no due date. It remains visible as not done until
+- [x] Distinguish an open task from a completed maintenance log entry.
+- [x] Allow an open task to have no due date. It remains visible as not done until
   someone completes it.
-- Make due dates optional through an explicit control in the task form.
-- Track completion for each scheduled occurrence of a recurring task. If an
+- [x] Make due dates optional through an explicit control in the task form.
+- [x] Track completion for each scheduled occurrence of a recurring task. If an
   occurrence becomes overdue and has not been completed, keep it visibly
   overdue; do not silently advance or mark it complete.
-- Keep a history of completed occurrences, including their completion dates.
-- Preserve existing data and JSON backups through a versioned migration.
+- [x] Keep a history of completed occurrences, including their completion dates.
+- [x] Preserve existing data and JSON backups through a versioned migration.
 
-**Acceptance:** dated, undated, overdue, completed, and recurring tasks have
-distinct, understandable states. Completing one recurrence does not erase an
-unfinished occurrence or lose its history.
+**Acceptance checklist:**
+
+- [x] Dated, undated, overdue, completed, and recurring tasks have distinct,
+  understandable states.
+- [x] Completing one recurrence does not erase an unfinished occurrence or
+  lose its history.
 
 ## Phase 2: Match categories to assets and maintenance work
 
 Address request 2.
 
-- Support the intended structure: an asset category such as **Bilar**, an
+- [ ] Support the intended structure: an asset category such as **Bilar**, an
   individual asset such as **Volvo V70**, then maintenance tasks such as
   **Byta bromsskivor**, with checklist steps such as **Köp bromsskivor** and
   **Byt bromsskivor**.
-- Review the current seeded examples and replace misleading category/subcategory
+- [ ] Review the current seeded examples and replace misleading category/subcategory
   examples with a realistic asset-based example.
-- Make it clear which checklist items are complete and which steps remain.
-- Preserve existing category data and offer a safe migration or a documented
+- [ ] Make it clear which checklist items are complete and which steps remain.
+- [ ] Preserve existing category data and offer a safe migration or a documented
   manual reorganization rather than silently moving user data.
 
-**Acceptance:** a family member can find a task by asset, see its steps, and
-mark individual steps complete without confusing the task with its history.
+**Acceptance:** [ ] A family member can find a task by asset, see its steps,
+and mark individual steps complete without confusing the task with its history.
 
 ## Phase 3: Make recurrence dates practical
 
 Address request 4.
 
-- Allow a recurrence to target a weekday, for example every four months on a
+- [ ] Allow a recurrence to target a weekday, for example every four months on a
   Sunday.
 - Decide and label the weekday rule before implementation. Recommended initial
   rule: use the first selected weekday on or after the calculated recurrence
   date. “Nearest weekday” can mean either before or after and should not be
   implied without an explicit choice.
-- Show the calculated next occurrence in the form before saving.
-- Apply the same rule to the dashboard and calendar export.
+- [ ] Show the calculated next occurrence in the form before saving.
+- [ ] Apply the same rule to the dashboard and calendar export.
 
-**Acceptance:** date calculations behave consistently across month lengths,
-leap years, overdue tasks, and calendar exports.
+**Acceptance:** [ ] Date calculations behave consistently across month
+lengths, leap years, overdue tasks, and calendar exports.
 
 ## Phase 4: Make the event list compact and easier to scan
 
 Address requests 5, 6, and 7.
 
-- Put event filters in a compact disclosure/popover that can be opened and
+- [ ] Put event filters in a compact disclosure/popover that can be opened and
   closed, including on mobile; show when filters are active and provide a clear
   reset action.
-- Filter by the date a task is due, not only the date maintenance was recorded.
-- Default the list to due date, with upcoming work before completed historical
+- [ ] Filter by the date a task is due, not only the date maintenance was recorded.
+- [ ] Default the list to due date, with upcoming work before completed historical
   entries; make the ordering visible and selectable.
-- Allow categories and subcategories to collapse and expand, remembering the
+- [ ] Allow categories and subcategories to collapse and expand, remembering the
   user's choices where practical.
-- Add an adjustable “upcoming soon” indicator threshold, such as one week.
+- [ ] Add an adjustable “upcoming soon” indicator threshold, such as one week.
   Keep the threshold separate from overdue status and make its scope clear
   (recommended: a single user preference initially).
 
-**Acceptance:** filters do not consume permanent screen space, work on touch
-screens, and do not hide overdue or undated open tasks unexpectedly.
+**Acceptance:** [ ] Filters do not consume permanent screen space, work on
+touch screens, and do not hide overdue or undated open tasks unexpectedly.
 
 ## Phase 5: Keep entry forms relevant and improve validation
 
 Address requests 8 and 10.
 
-- Group optional fields and keep the common task form focused.
-- Treat mileage as vehicle-specific. Do not infer this from an icon alone:
+- [ ] Group optional fields and keep the common task form focused.
+- [ ] Treat mileage as vehicle-specific. Do not infer this from an icon alone:
   icons are presentation, not reliable data types. Add an explicit asset type
   or configurable fields if automatic field selection is needed.
-- Keep brand/model available where useful for equipment, such as a heat pump.
-- Change examples to concise Swedish placeholders such as “Ex. byta olja”.
-- Improve inline validation, labels, keyboard behavior, and error messages.
+- [ ] Keep brand/model available where useful for equipment, such as a heat pump.
+- [ ] Change examples to concise Swedish placeholders such as “Ex. byta olja”.
+- [ ] Improve inline validation, labels, keyboard behavior, and error messages.
 
-**Acceptance:** irrelevant fields are hidden or optional without losing saved
-values, and validation tells the user how to fix an input.
+**Acceptance:** [ ] Irrelevant fields are hidden or optional without losing
+saved values, and validation tells the user how to fix an input.
 
 ## Phase 6: Fix small interaction issues
 
 Address request 11.
 
-- Close the tools disclosure when tapping outside it and after choosing an
+- [ ] Close the tools disclosure when tapping outside it and after choosing an
   action, including on mobile.
-- Verify keyboard dismissal, focus handling, and screen-reader state for the
+- [ ] Verify keyboard dismissal, focus handling, and screen-reader state for the
   disclosure.
 
-**Acceptance:** the menu never stays open after an outside tap or completed
+**Acceptance:** [ ] The menu never stays open after an outside tap or completed
 action, and remains keyboard accessible.
 
 ## Phase 7: Plan shared family data before adding people or assignments
 
 Address requests 9 and 12.
 
-- Do not add assignable family members as plain text names. Shared assignments
+- [ ] Do not add assignable family members as plain text names. Shared assignments
   need authenticated identities, household membership, access control, and a
   clear way to handle removed members.
-- Keep browser local storage as the offline/local mode until a shared backend
+- [ ] Keep browser local storage as the offline/local mode until a shared backend
   is selected. Local storage on one phone is not a shared database.
-- Define sign-in, household invitations, authorization, backups, photo storage,
+- [ ] Define sign-in, household invitations, authorization, backups, photo storage,
   offline edits, and conflict resolution before building synchronization.
-- Keep a backend abstraction so storage can change without rewriting the UI.
+- [ ] Keep a backend abstraction so storage can change without rewriting the UI.
 
 ### Hosting options to evaluate
 
@@ -144,10 +147,10 @@ meantime.
 
 ## Cross-cutting checks
 
-- Keep JSON backup export/restore tested whenever the data model changes.
-- Preserve offline use and make storage/save failures visible.
-- Include responsive, keyboard, and screen-reader checks for new interactions.
-- Consider backup reminders, photo storage limits, and recovery before enabling
+- [ ] Keep JSON backup export/restore tested whenever the data model changes.
+- [ ] Preserve offline use and make storage/save failures visible.
+- [ ] Include responsive, keyboard, and screen-reader checks for new interactions.
+- [ ] Consider backup reminders, photo storage limits, and recovery before enabling
   shared sync.
-- Keep dates and recurrence rules consistent between the app and imported
+- [ ] Keep dates and recurrence rules consistent between the app and imported
   calendar files; document that calendar export is not live synchronization.

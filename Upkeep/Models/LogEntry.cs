@@ -10,9 +10,17 @@ public sealed class LogEntry
 
     public DateOnly? FollowUpDate { get; set; }
 
+    public bool IsTask { get; set; }
+
+    public bool IsCompleted { get; set; }
+
+    public DateOnly? CompletedDate { get; set; }
+
     public decimal? RepeatIntervalValue { get; set; }
 
     public RepeatIntervalUnit RepeatIntervalUnit { get; set; } = RepeatIntervalUnit.Months;
+
+    public Guid? RecurrenceSeriesId { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? RepeatIntervalMonths { get; set; }

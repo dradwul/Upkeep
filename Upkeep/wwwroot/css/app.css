@@ -498,6 +498,10 @@ a {
     font-weight: 700;
 }
 
+.reminder-date.is-undated {
+    color: var(--color-muted);
+}
+
 .reminder-actions {
     margin-left: auto;
     display: flex;
@@ -952,6 +956,25 @@ a {
     color: var(--color-accent);
 }
 
+.log-entry-copy .task-status {
+    margin: 4px 0 0;
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
+.log-entry-copy .task-status.is-overdue {
+    color: var(--color-accent);
+}
+
+.log-entry-copy .task-status.is-completed {
+    color: var(--color-muted);
+}
+
+.task-complete-button {
+    align-self: flex-start;
+    white-space: nowrap;
+}
+
 .log-instruction-list {
     margin: 9px 0 0;
     padding: 0;
@@ -1175,6 +1198,25 @@ a {
     margin: 0 0 6px;
     font-size: 12px;
     font-weight: 700;
+}
+
+.category-modal .form-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 0 14px;
+    color: var(--color-text);
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+.category-modal .form-checkbox input {
+    width: 16px;
+    min-height: 16px;
+    flex: 0 0 16px;
+    margin: 1px 0 0;
+    padding: 0;
+    accent-color: var(--color-accent);
 }
 
 .category-modal input,
