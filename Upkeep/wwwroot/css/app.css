@@ -970,6 +970,12 @@ a {
     color: var(--color-muted);
 }
 
+.log-entry-copy .instruction-progress {
+    margin: 8px 0 0;
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
 .task-complete-button {
     align-self: flex-start;
     white-space: nowrap;

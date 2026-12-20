@@ -6,6 +6,8 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Model categories as asset types and their subcategories as individual assets; move entries (including complete recurrence series) between assets and show checklist progress.
+- Replace legacy sample-only car and home organization with a vehicle/home asset and example maintenance tasks, while leaving user-created data in place.
 - Add open tasks with optional due dates, explicit overdue/completed states, preserved recurring occurrences, and version 2 backups with version 1 migration.
 - Update .NET 10 WebAssembly dependencies to 10.0.16 to address CVE-2026-136568.
 - Support editable day, month, and year recurrence intervals with legacy-data migration; export matching calendar recurrence rules and alarms in timestamped `.ics` files.

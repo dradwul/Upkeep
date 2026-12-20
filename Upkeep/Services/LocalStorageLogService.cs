@@ -39,14 +39,14 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
     [
         new Category
         {
-            Name = "Bilen",
+            Name = "Bilar",
             Icon = "car-front",
             IsSampleData = true,
             SubCategories =
             [
                 new SubCategory
                 {
-                    Name = "Oljebyte",
+                    Name = "Volvo V70",
                     IsSampleData = true,
                     LogEntries =
                     [
@@ -59,67 +59,18 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
                             Specifications = "0W-30",
                             Mileage = 80000,
                             IsSampleData = true
-                        }
-                    ]
-                },
-                new SubCategory
-                {
-                    Name = "Service",
-                    IsSampleData = true,
-                    LogEntries =
-                    [
-                        new LogEntry
-                        {
-                            Date = new DateOnly(2025, 10, 12),
-                            Title = "Årlig service",
-                            Notes = "Kontroll av bilens viktigaste funktioner.",
-                            Brand = "Volvo",
-                            Specifications = "Nästa service vid 90 000 km",
-                            IsSampleData = true
-                        }
-                    ]
-                },
-                new SubCategory
-                {
-                    Name = "Däck",
-                    IsSampleData = true,
-                    LogEntries =
-                    [
-                        new LogEntry
-                        {
-                            Date = new DateOnly(2025, 10, 12),
-                            Title = "Byte till vinterdäck",
-                            Notes = "Däcken monterade och balanserade inför vintern.",
-                            Brand = "Michelin",
-                            Specifications = "205/55 R16",
-                            IsSampleData = true
                         },
                         new LogEntry
                         {
-                            Date = new DateOnly(2025, 4, 8),
-                            Title = "Byte till sommardäck",
-                            Notes = "Sommardäcken monterade.",
-                            Brand = "Michelin",
-                            Specifications = "205/55 R16",
-                            IsSampleData = true
-                        }
-                    ]
-                },
-                new SubCategory
-                {
-                    Name = "Bromsar",
-                    IsSampleData = true,
-                    LogEntries =
-                    [
-                        new LogEntry
-                        {
-                            Date = new DateOnly(2025, 6, 3),
-                            Title = "Nya bromsskivor fram",
-                            Notes = "Bromsskivor och belägg bytta på båda framhjulen.",
-                            Brand = "Bosch",
-                            Cost = 4200m,
-                            Mileage = 82450,
-                            IsSampleData = true
+                            Title = "Byta bromsskivor",
+                            IsTask = true,
+                            IsSampleData = true,
+                            Notes = "Bromsskivorna behöver bytas fram.",
+                            Instructions =
+                            [
+                                new LogInstruction { Text = "Köp bromsskivor" },
+                                new LogInstruction { Text = "Byt bromsskivor" }
+                            ]
                         }
                     ]
                 }
@@ -134,8 +85,7 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
             [
                 new SubCategory
                 {
-                    Name = "Kök",
-                    GroupName = "Rum",
+                    Name = "Villan",
                     IsSampleData = true,
                     LogEntries =
                     [
@@ -147,16 +97,7 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
                             Brand = "IKEA",
                             Model = "Karlby",
                             IsSampleData = true
-                        }
-                    ]
-                },
-                new SubCategory
-                {
-                    Name = "Tak",
-                    GroupName = "Ytskikt",
-                    IsSampleData = true,
-                    LogEntries =
-                    [
+                        },
                         new LogEntry
                         {
                             Date = new DateOnly(2023, 8, 2),
@@ -164,20 +105,19 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
                             Notes = "Taket är i gott skick. Följ upp efter nästa vinter.",
                             Specifications = "Betongpannor",
                             IsSampleData = true
+                        },
+                        new LogEntry
+                        {
+                            Title = "Byta filter i pannrummet",
+                            IsTask = true,
+                            IsSampleData = true,
+                            Instructions =
+                            [
+                                new LogInstruction { Text = "Stäng av värmepumpen" },
+                                new LogInstruction { Text = "Byt filtret och starta pumpen igen" }
+                            ]
                         }
                     ]
-                },
-                new SubCategory
-                {
-                    Name = "Panel",
-                    GroupName = "Ytskikt",
-                    IsSampleData = true
-                },
-                new SubCategory
-                {
-                    Name = "Fönster",
-                    GroupName = "Ytskikt",
-                    IsSampleData = true
                 }
             ]
         }
@@ -186,7 +126,8 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
     private static bool UpgradeSampleDataMarkers(IEnumerable<Category> categories)
     {
         var changed = false;
-        foreach (var category in categories.Where(category => category.IsSampleData))
+        var categoryList = categories.ToList();
+        foreach (var category in categoryList.Where(category => category.IsSampleData))
         {
             foreach (var subCategory in category.SubCategories.Where(subCategory => subCategory.IsSampleData is null))
             {
@@ -202,65 +143,65 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
 
             if (category.Name.Equals("Bilen", StringComparison.OrdinalIgnoreCase))
             {
-                var oilChange = EnsureSampleSubCategory(category, "Oljebyte", null, ref changed);
-                var service = EnsureSampleSubCategory(category, "Service", null, ref changed);
-                var tires = EnsureSampleSubCategory(category, "Däck", null, ref changed);
-                var brakes = EnsureSampleSubCategory(category, "Bromsar", null, ref changed);
-                MoveSampleEntry(service, tires, "Byte till vinterdäck", ref changed);
-                MoveSampleEntry(service, brakes, "Nya bromsskivor fram", ref changed);
-                if (!oilChange.LogEntries.Any(entry => entry.Title.Equals("Oljebyte", StringComparison.OrdinalIgnoreCase)))
+                if (!categoryList.Any(otherCategory =>
+                    otherCategory != category &&
+                    otherCategory.Name.Equals("Bilar", StringComparison.OrdinalIgnoreCase)))
                 {
-                    oilChange.LogEntries.Add(new LogEntry
-                    {
-                        Date = new DateOnly(2025, 5, 19),
-                        Title = "Oljebyte",
-                        Notes = "Motorolja och filter bytta.",
-                        Brand = "Castrol",
-                        Specifications = "0W-30",
-                        Mileage = 80000,
-                        IsSampleData = true
-                    });
+                    category.Name = "Bilar";
                     changed = true;
                 }
+            }
+
+            if (category.Name.Equals("Bilar", StringComparison.OrdinalIgnoreCase) ||
+                category.Name.Equals("Bilen", StringComparison.OrdinalIgnoreCase))
+            {
+                var asset = MoveSampleEntriesToAsset(category, "Volvo V70", ref changed);
+                EnsureSampleTask(asset, "Byta bromsskivor", "Bromsskivorna behöver bytas fram.",
+                    ["Köp bromsskivor", "Byt bromsskivor"], ref changed);
             }
             else if (category.Name.Equals("Huset", StringComparison.OrdinalIgnoreCase) ||
                      category.Name.Equals("Hemmet", StringComparison.OrdinalIgnoreCase))
             {
-                EnsureSampleSubCategory(category, "Tak", "Ytskikt", ref changed);
-                EnsureSampleSubCategory(category, "Panel", "Ytskikt", ref changed);
-                EnsureSampleSubCategory(category, "Fönster", "Ytskikt", ref changed);
-                EnsureSampleSubCategory(category, "Dörrar", "Ytskikt", ref changed);
-                EnsureSampleSubCategory(category, "Kök", "Rum", ref changed);
+                var asset = MoveSampleEntriesToAsset(category, "Villan", ref changed);
+                EnsureSampleTask(asset, "Byta filter i pannrummet", string.Empty,
+                    ["Stäng av värmepumpen", "Byt filtret och starta pumpen igen"], ref changed);
             }
         }
 
         return changed;
     }
 
-    private static SubCategory EnsureSampleSubCategory(
+    private static SubCategory MoveSampleEntriesToAsset(
         Category category,
-        string name,
-        string? groupName,
+        string assetName,
         ref bool changed)
     {
         var subCategory = category.SubCategories.FirstOrDefault(subCategory =>
-            subCategory.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            subCategory.Name.Equals(assetName, StringComparison.OrdinalIgnoreCase));
         if (subCategory is null)
         {
-            subCategory = new SubCategory { Name = name, GroupName = groupName, IsSampleData = true };
+            subCategory = new SubCategory { Name = assetName, IsSampleData = true };
             category.SubCategories.Add(subCategory);
             changed = true;
         }
-        else
+
+        foreach (var source in category.SubCategories
+            .Where(source => source != subCategory && source.IsSampleData == true)
+            .ToList())
         {
-            if (subCategory.IsSampleData is null)
+            foreach (var entry in source.LogEntries.Where(entry => entry.IsSampleData == true).ToList())
             {
-                subCategory.IsSampleData = true;
-                changed = true;
+                if (!subCategory.LogEntries.Any(existingEntry => existingEntry.Id == entry.Id))
+                {
+                    source.LogEntries.Remove(entry);
+                    subCategory.LogEntries.Add(entry);
+                    changed = true;
+                }
             }
-            if (groupName is not null && subCategory.GroupName != groupName)
+
+            if (source.LogEntries.Count == 0)
             {
-                subCategory.GroupName = groupName;
+                category.SubCategories.Remove(source);
                 changed = true;
             }
         }
@@ -268,20 +209,26 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
         return subCategory;
     }
 
-    private static void MoveSampleEntry(
-        SubCategory source,
-        SubCategory destination,
+    private static void EnsureSampleTask(
+        SubCategory asset,
         string title,
+        string notes,
+        string[] instructions,
         ref bool changed)
     {
-        var entry = source.LogEntries.FirstOrDefault(entry =>
-            entry.IsSampleData == true && entry.Title.Equals(title, StringComparison.OrdinalIgnoreCase));
-        if (entry is null || destination.LogEntries.Any(destinationEntry => destinationEntry.Id == entry.Id))
+        if (asset.LogEntries.Any(entry => entry.Title.Equals(title, StringComparison.OrdinalIgnoreCase)))
         {
             return;
         }
-        source.LogEntries.Remove(entry);
-        destination.LogEntries.Add(entry);
+
+        asset.LogEntries.Add(new LogEntry
+        {
+            Title = title,
+            Notes = notes,
+            IsTask = true,
+            IsSampleData = true,
+            Instructions = instructions.Select(text => new LogInstruction { Text = text }).ToList()
+        });
         changed = true;
     }
 }

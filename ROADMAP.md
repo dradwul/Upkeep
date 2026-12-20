@@ -29,17 +29,17 @@ Address requests 1 and 3.
 
 Address request 2.
 
-- [ ] Support the intended structure: an asset category such as **Bilar**, an
+- [x] Support the intended structure: an asset category such as **Bilar**, an
   individual asset such as **Volvo V70**, then maintenance tasks such as
   **Byta bromsskivor**, with checklist steps such as **Köp bromsskivor** and
   **Byt bromsskivor**.
-- [ ] Review the current seeded examples and replace misleading category/subcategory
+- [x] Review the current seeded examples and replace misleading category/subcategory
   examples with a realistic asset-based example.
-- [ ] Make it clear which checklist items are complete and which steps remain.
-- [ ] Preserve existing category data and offer a safe migration or a documented
+- [x] Make it clear which checklist items are complete and which steps remain.
+- [x] Preserve existing category data and offer a safe migration or a documented
   manual reorganization rather than silently moving user data.
 
-**Acceptance:** [ ] A family member can find a task by asset, see its steps,
+**Acceptance:** [x] A family member can find a task by asset, see its steps,
 and mark individual steps complete without confusing the task with its history.
 
 ## Phase 3: Make recurrence dates practical

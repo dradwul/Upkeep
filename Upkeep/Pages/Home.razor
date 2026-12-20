@@ -263,7 +263,7 @@
                 <div class="section-heading details-heading">
                     <h2 id="details-heading">@selectedCategory.Name</h2>
                     <div class="details-actions">
-                        <button class="secondary-button" type="button" @onclick="OpenAddSubCategory">Ny underkategori</button>
+                        <button class="secondary-button" type="button" @onclick="OpenAddSubCategory">Lägg till tillgång</button>
                         <button class="text-button" type="button" aria-label="Redigera uppgifter för @selectedCategory.Name" @onclick="() => OpenEditCategoryDetails(selectedCategory)">
                             Uppgifter
                         </button>
@@ -289,9 +289,9 @@
                     <section class="event-filter-section" aria-label="Filtrera och sortera händelser">
                         <div class="event-filter-grid">
                             <label>
-                                Underkategori
+                                Tillgång
                                 <select @bind="eventSubCategoryFilter">
-                                    <option value="">Alla underkategorier</option>
+                                    <option value="">Alla tillgångar</option>
                                     @foreach (var subCategory in selectedCategory.SubCategories.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
                                     {
                                         <option value="@subCategory.Id">@subCategory.Name</option>
@@ -311,7 +311,7 @@
                                 <select @bind="eventSortOrder">
                                     <option value="date-desc">Nyaste först</option>
                                     <option value="date-asc">Äldsta först</option>
-                                    <option value="subcategory">Underkategori</option>
+                                    <option value="subcategory">Tillgång</option>
                                     <option value="photos">Fotobilagor först</option>
                                     <option value="instructions">Instruktioner först</option>
                                 </select>
@@ -330,7 +330,7 @@
                 @if (selectedCategory.SubCategories.Count == 0)
                 {
                     <div class="detail-empty">
-                        <p>Inga underkategorier ännu.</p>
+                        <p>Inga tillgångar ännu. Lägg till till exempel en bil, bostad eller cykel.</p>
                     </div>
                 }
                 else
@@ -358,10 +358,10 @@
                                                 : $"{subCategory.LogEntries.Count} {(subCategory.LogEntries.Count == 1 ? "händelse" : "händelser")}")</p>
                                         </div>
                                         <button class="text-button add-log-button" type="button" @onclick="() => OpenAddLogEntry(subCategory)">Ny händelse</button>
-                                        <button class="text-button row-action" type="button" aria-label="Redigera underkategori @subCategory.Name" @onclick="() => OpenEditSubCategory(subCategory)">
+                                        <button class="text-button row-action" type="button" aria-label="Redigera tillgång @subCategory.Name" @onclick="() => OpenEditSubCategory(subCategory)">
                                             <i data-lucide="pencil" aria-hidden="true"></i>
                                         </button>
-                                        <button class="text-button row-action delete-action" type="button" aria-label="Ta bort underkategori @subCategory.Name" @onclick="() => DeleteSubCategory(subCategory)">
+                                        <button class="text-button row-action delete-action" type="button" aria-label="Ta bort tillgång @subCategory.Name" @onclick="() => DeleteSubCategory(subCategory)">
                                             <i data-lucide="trash-2" aria-hidden="true"></i>
                                         </button>
                                     </div>
@@ -392,6 +392,9 @@
                                                         }
                                                         @if (entry.Instructions.Count > 0)
                                                         {
+                                                            <p class="instruction-progress">
+                                                                @entry.Instructions.Count(instruction => instruction.IsCompleted) av @entry.Instructions.Count steg klara
+                                                            </p>
                                                             <ul class="log-instruction-list" aria-label="Instruktioner">
                                                                 @foreach (var instruction in entry.Instructions)
                                                                 {
@@ -463,8 +466,8 @@
                     <label for="category-template">Förslag</label>
                     <select id="category-template" @bind="newCategory.Template" @bind:after="ApplyCategoryTemplate">
                         <option value="">Egen kategori</option>
-                        <option value="car">Bil (olja, service, däck, bromsar)</option>
-                        <option value="home">Hem (ytskikt, rum, installationer)</option>
+                        <option value="car">Bilar · varje bil blir en tillgång</option>
+                        <option value="home">Bostäder · varje bostad blir en tillgång</option>
                     </select>
                 }
 
@@ -544,7 +547,7 @@
     <div class="modal-backdrop" @onclick="CloseAddSubCategory" @onkeydown="HandleModalKeyDown">
         <section class="category-modal" role="dialog" aria-modal="true" aria-labelledby="subcategory-modal-heading" @onclick:stopPropagation="true">
             <div class="modal-heading">
-                <h2 id="subcategory-modal-heading">@(editingSubCategory is null ? "Ny underkategori" : "Redigera underkategori")</h2>
+                <h2 id="subcategory-modal-heading">@(editingSubCategory is null ? "Ny tillgång" : "Redigera tillgång")</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseAddSubCategory">
                     <i data-lucide="x"></i>
                 </button>
@@ -552,10 +555,10 @@
             <EditForm Model="newSubCategory" OnValidSubmit="SaveSubCategory">
                 <DataAnnotationsValidator />
                 <label for="subcategory-group">Grupp (valfritt)</label>
-                <InputText id="subcategory-group" @bind-Value="newSubCategory.GroupName" placeholder="Till exempel Ytskikt" maxlength="60" />
+                <InputText id="subcategory-group" @bind-Value="newSubCategory.GroupName" placeholder="Ex. Sommarhus" maxlength="60" />
 
-                <label for="subcategory-name">Namn</label>
-                <InputText id="subcategory-name" @bind-Value="newSubCategory.Name" placeholder="Till exempel Tak" maxlength="60" />
+                <label for="subcategory-name">Tillgångens namn</label>
+                <InputText id="subcategory-name" @bind-Value="newSubCategory.Name" placeholder="Ex. Volvo V70" maxlength="60" />
                 <ValidationMessage For="@(() => newSubCategory.Name)" />
 
                 <div class="modal-actions">
@@ -628,8 +631,25 @@
                 }
 
                 <label for="entry-title">Händelse</label>
-                <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="Till exempel Taket omlagt" maxlength="100" />
+                <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="Ex. byta bromsskivor" maxlength="100" />
                 <ValidationMessage For="@(() => newLogEntry.Title)" />
+
+                @if (editingLogEntry is not null)
+                {
+                    <label for="entry-destination-asset">Tillgång</label>
+                    <InputSelect id="entry-destination-asset" @bind-Value="newLogEntry.DestinationSubCategoryId">
+                        @foreach (var category in categories.Where(category => category.SubCategories.Count > 0))
+                        {
+                            <optgroup label="@category.Name">
+                                @foreach (var asset in category.SubCategories.OrderBy(asset => asset.Name, StringComparer.CurrentCultureIgnoreCase))
+                                {
+                                    <option value="@asset.Id">@asset.Name</option>
+                                }
+                            </optgroup>
+                        }
+                    </InputSelect>
+                    <p class="field-help">Du kan flytta händelsen till en annan tillgång. Återkommande händelser flyttas tillsammans.</p>
+                }
 
                 <label for="entry-notes">Anteckningar</label>
                 <InputTextArea id="entry-notes" @bind-Value="newLogEntry.Notes" rows="3" />
@@ -1180,7 +1200,7 @@
     {
         var subCategoryCount = category.SubCategories.Count;
         var entryCount = category.SubCategories.Sum(subCategory => subCategory.LogEntries.Count);
-        var subCategoryLabel = subCategoryCount == 1 ? "underkategori" : "underkategorier";
+        var subCategoryLabel = subCategoryCount == 1 ? "tillgång" : "tillgångar";
         var entryLabel = entryCount == 1 ? "händelse" : "händelser";
         return $"{subCategoryCount} {subCategoryLabel} · {entryCount} {entryLabel}";
     }
@@ -1366,8 +1386,8 @@
     {
         var suggestedName = newCategory.Template switch
         {
-            "car" => "Bilen",
-            "home" => "Hemmet",
+            "car" => "Bilar",
+            "home" => "Bostäder",
             _ => string.Empty
         };
         if (string.IsNullOrWhiteSpace(newCategory.Name) || newCategory.Name == newCategory.SuggestedName)
@@ -1385,8 +1405,8 @@
 
     private string GetCategoryPlaceholder() => newCategory.Template switch
     {
-        "car" => "Bilen",
-        "home" => "Hemmet",
+        "car" => "Bilar",
+        "home" => "Bostäder",
         _ => "Till exempel Sommarhuset"
     };
 
@@ -1404,8 +1424,7 @@
             category = new Category
             {
                 Name = newCategory.Name.Trim(),
-                Icon = newCategory.Icon,
-                SubCategories = CreateTemplateSubCategories(newCategory.Template)
+                Icon = newCategory.Icon
             };
             categories.Add(category);
             selectedCategory = category;
@@ -1434,7 +1453,7 @@
         var detailCount = category.Details.Count;
         var confirmed = await JS.InvokeAsync<bool>(
             "confirm",
-            $"Ta bort kategorin ”{category.Name}” och all tillhörande data ({subCategoryCount} underkategorier, {logEntryCount} händelser och {detailCount} uppgifter)? Detta går inte att ångra.");
+            $"Ta bort kategorin ”{category.Name}” och all tillhörande data ({subCategoryCount} tillgångar, {logEntryCount} händelser och {detailCount} uppgifter)? Detta går inte att ångra.");
         if (!confirmed)
         {
             return;
@@ -1448,31 +1467,6 @@
         selectedCostYear = GetMostRecentCostYear(categories);
         await LogService.SaveCategoriesAsync(categories);
     }
-
-    private static List<SubCategory> CreateTemplateSubCategories(string template) => template switch
-    {
-        "car" =>
-        [
-            new SubCategory { Name = "Oljebyte", IsSampleData = false },
-            new SubCategory { Name = "Service", IsSampleData = false },
-            new SubCategory { Name = "Däck", IsSampleData = false },
-            new SubCategory { Name = "Bromsar", IsSampleData = false }
-        ],
-        "home" =>
-        [
-            new SubCategory { Name = "Tak", GroupName = "Ytskikt", IsSampleData = false },
-            new SubCategory { Name = "Panel", GroupName = "Ytskikt", IsSampleData = false },
-            new SubCategory { Name = "Fönster", GroupName = "Ytskikt", IsSampleData = false },
-            new SubCategory { Name = "Dörrar", GroupName = "Ytskikt", IsSampleData = false },
-            new SubCategory { Name = "Kök", GroupName = "Rum", IsSampleData = false },
-            new SubCategory { Name = "Badrum", GroupName = "Rum", IsSampleData = false },
-            new SubCategory { Name = "Källare", GroupName = "Rum", IsSampleData = false },
-            new SubCategory { Name = "Värme", GroupName = "Installationer", IsSampleData = false },
-            new SubCategory { Name = "VVS", GroupName = "Installationer", IsSampleData = false },
-            new SubCategory { Name = "Ventilation", GroupName = "Installationer", IsSampleData = false }
-        ],
-        _ => []
-    };
 
     private void OpenAddSubCategory()
     {
@@ -1577,6 +1571,7 @@
         completingReminder = null;
         newLogEntry = new NewLogEntryInput
         {
+            DestinationSubCategoryId = subCategory.Id,
             Date = entry.Date,
             IsTask = entry.IsTask,
             IsCompleted = entry.IsCompleted,
@@ -1739,6 +1734,28 @@
             return;
         }
 
+        var sourceCategory = categories.FirstOrDefault(category =>
+            category.SubCategories.Any(subCategory => subCategory.Id == targetSubCategory.Id));
+        if (sourceCategory is null)
+        {
+            return;
+        }
+
+        var destinationCategory = sourceCategory;
+        var destinationSubCategory = targetSubCategory;
+        if (editingLogEntry is not null)
+        {
+            destinationCategory = categories.FirstOrDefault(category =>
+                category.SubCategories.Any(subCategory => subCategory.Id == newLogEntry.DestinationSubCategoryId));
+            destinationSubCategory = destinationCategory?.SubCategories.FirstOrDefault(subCategory =>
+                subCategory.Id == newLogEntry.DestinationSubCategoryId);
+            if (destinationCategory is null || destinationSubCategory is null)
+            {
+                logEntryError = "Välj en tillgång som finns kvar och försök igen.";
+                return;
+            }
+        }
+
         var hasFollowUpDate = newLogEntry.IsTask && newLogEntry.HasFollowUpDate;
         if (hasFollowUpDate && !newLogEntry.FollowUpDate.HasValue)
         {
@@ -1765,7 +1782,11 @@
         var originalEntry = isNewEntry ? null : CloneLogEntry(entry);
         var taskTemplate = isCompletingTask ? CloneLogEntry(entry) : null;
         var originalSampleMarker = targetSubCategory.IsSampleData;
+        var originalDestinationSampleMarker = destinationSubCategory.IsSampleData;
+        var originalCategorySampleMarkers = categories.ToDictionary(category => category.Id, category => category.IsSampleData);
         var originalCostYear = selectedCostYear;
+        var movedEntries = new List<(Category Parent, SubCategory Source, LogEntry Entry, LogEntry Original)>();
+        var removedSampleSubCategories = new List<(Category Parent, SubCategory SubCategory)>();
         LogEntry? nextTask = null;
         if (isNewEntry)
         {
@@ -1820,6 +1841,48 @@
                 ? entry.RecurrenceSeriesId ?? entry.Id
                 : null;
             ApplyLogEntryDetails(entry, newLogEntry, markInstructionsCompleted: false);
+
+            if (destinationSubCategory != targetSubCategory)
+            {
+                var recurrenceSeriesId = entry.RecurrenceSeriesId;
+                var entriesToMove = categories
+                    .SelectMany(category => category.SubCategories.SelectMany(source =>
+                        source.LogEntries.Select(sourceEntry => (Parent: category, Source: source, Entry: sourceEntry))))
+                    .Where(item => recurrenceSeriesId.HasValue
+                        ? item.Entry.RecurrenceSeriesId == recurrenceSeriesId
+                        : item.Entry.Id == entry.Id)
+                    .ToList();
+
+                foreach (var item in entriesToMove)
+                {
+                    var original = item.Entry.Id == entry.Id && originalEntry is not null
+                        ? originalEntry
+                        : CloneLogEntry(item.Entry);
+                    movedEntries.Add((item.Parent, item.Source, item.Entry, original));
+                    if (item.Source != destinationSubCategory)
+                    {
+                        item.Source.LogEntries.Remove(item.Entry);
+                        destinationSubCategory.LogEntries.Add(item.Entry);
+                    }
+                    item.Entry.IsSampleData = false;
+                }
+
+                destinationSubCategory.IsSampleData = false;
+                foreach (var (parent, source) in movedEntries
+                    .Select(item => (item.Parent, item.Source))
+                    .Distinct())
+                {
+                    if (source.IsSampleData == true && source.LogEntries.Count == 0)
+                    {
+                        parent.SubCategories.Remove(source);
+                        removedSampleSubCategories.Add((parent, source));
+                    }
+                }
+                foreach (var parent in movedEntries.Select(item => item.Parent).Append(destinationCategory).Distinct())
+                {
+                    ClearSampleCategoryMarkerIfNeeded(parent);
+                }
+            }
         }
         entry.IsSampleData = false;
         if (newLogEntry.Cost.HasValue)
@@ -1830,6 +1893,10 @@
         try
         {
             await LogService.SaveCategoriesAsync(categories);
+            if (destinationCategory != sourceCategory)
+            {
+                selectedCategory = destinationCategory;
+            }
         }
         catch (JSException)
         {
@@ -1838,6 +1905,28 @@
                 targetSubCategory.LogEntries.Remove(entry);
                 targetSubCategory.IsSampleData = originalSampleMarker;
                 editingLogEntry = null;
+            }
+            else if (movedEntries.Count > 0)
+            {
+                foreach (var subCategory in removedSampleSubCategories)
+                {
+                    subCategory.Parent.SubCategories.Add(subCategory.SubCategory);
+                }
+                foreach (var moved in movedEntries)
+                {
+                    if (moved.Source != destinationSubCategory)
+                    {
+                        destinationSubCategory.LogEntries.Remove(moved.Entry);
+                        moved.Source.LogEntries.Add(moved.Entry);
+                    }
+                    CopyLogEntryValues(moved.Original, moved.Entry);
+                }
+                targetSubCategory.IsSampleData = originalSampleMarker;
+                destinationSubCategory.IsSampleData = originalDestinationSampleMarker;
+                foreach (var category in categories)
+                {
+                    category.IsSampleData = originalCategorySampleMarkers[category.Id];
+                }
             }
             else if (originalEntry is not null)
             {
@@ -1850,6 +1939,11 @@
             selectedCostYear = originalCostYear;
             logEntryError = "Händelsen kunde inte sparas. Lagringsutrymmet kan vara fullt; ta bort foton eller exportera en backup.";
             return;
+        }
+        if (destinationSubCategory != targetSubCategory)
+        {
+            ClearSampleCategoryMarkerIfNeeded(sourceCategory);
+            ClearSampleCategoryMarkerIfNeeded(destinationCategory);
         }
         CloseAddLogEntry();
     }
@@ -1960,7 +2054,7 @@
         }
 
         var confirmed = await JS.InvokeAsync<bool>("confirm",
-            $"Ta bort underkategorin ”{subCategory.Name}” och dess {subCategory.LogEntries.Count} händelser?");
+            $"Ta bort tillgången ”{subCategory.Name}” och dess {subCategory.LogEntries.Count} händelser?");
         if (!confirmed)
         {
             return;
@@ -2134,7 +2228,7 @@
             {
                 "Kategori",
                 "Tillgångsuppgifter",
-                "Underkategori",
+                "Tillgång",
                 "Grupp",
                 "Datum",
                 "Händelse",
@@ -2468,7 +2562,7 @@
 
     private sealed class NewSubCategoryInput
     {
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Skriv ett namn på underkategorin.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Skriv ett namn på tillgången.")]
         [System.ComponentModel.DataAnnotations.StringLength(60, ErrorMessage = "Namnet får vara högst 60 tecken.")]
         public string Name { get; set; } = string.Empty;
 
@@ -2478,6 +2572,8 @@
 
     private sealed class NewLogEntryInput
     {
+        public Guid DestinationSubCategoryId { get; set; }
+
         public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
         public bool IsTask { get; set; }
