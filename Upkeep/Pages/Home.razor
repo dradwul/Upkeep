@@ -264,8 +264,8 @@
                     <h2 id="details-heading">@selectedCategory.Name</h2>
                     <div class="details-actions">
                         <button class="secondary-button" type="button" @onclick="OpenAddSubCategory">Lägg till tillgång</button>
-                        <button class="text-button" type="button" aria-label="Redigera uppgifter för @selectedCategory.Name" @onclick="() => OpenEditCategoryDetails(selectedCategory)">
-                            Uppgifter
+                        <button class="text-button" type="button" aria-label="Redigera information för kategorin @selectedCategory.Name" @onclick="() => OpenEditCategoryDetails(selectedCategory)">
+                            Kategoriinfo
                         </button>
                         <button class="text-button" type="button" @onclick="() => selectedCategory = null">Stäng</button>
                     </div>
@@ -353,7 +353,7 @@
                                         <span class="subcategory-icon"><i data-lucide="folder" aria-hidden="true"></i></span>
                                         <div class="subcategory-copy">
                                             <h3>@subCategory.Name</h3>
-                                            <p>@(subCategory.LogEntries.Count == 0
+                                            <p>@GetAssetTypeLabel(subCategory.AssetType) · @(subCategory.LogEntries.Count == 0
                                                 ? "Inga händelser"
                                                 : $"{subCategory.LogEntries.Count} {(subCategory.LogEntries.Count == 1 ? "händelse" : "händelser")}")</p>
                                         </div>
@@ -365,6 +365,18 @@
                                             <i data-lucide="trash-2" aria-hidden="true"></i>
                                         </button>
                                     </div>
+                                    @if (subCategory.Details.Any(detail => !string.IsNullOrWhiteSpace(detail.Value)))
+                                    {
+                                        <dl class="category-profile asset-profile">
+                                            @foreach (var detail in subCategory.Details.Where(detail => !string.IsNullOrWhiteSpace(detail.Value)))
+                                            {
+                                                <div @key="detail.Id">
+                                                    <dt>@GetAssetDetailLabel(detail.Type)</dt>
+                                                    <dd>@detail.Value</dd>
+                                                </div>
+                                            }
+                                        </dl>
+                                    }
                                     @if (GetFilteredLogEntries(subCategory).Count > 0)
                                     {
                                         <div class="log-entries">
@@ -498,12 +510,12 @@
     <div class="modal-backdrop" @onclick="CloseEditCategoryDetails" @onkeydown="HandleModalKeyDown">
         <section class="category-modal" role="dialog" aria-modal="true" aria-labelledby="category-details-heading" @onclick:stopPropagation="true">
             <div class="modal-heading">
-                <h2 id="category-details-heading">Uppgifter · @editingCategoryDetails.Name</h2>
+                <h2 id="category-details-heading">Kategoriinfo · @editingCategoryDetails.Name</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseEditCategoryDetails">
                     <i data-lucide="x"></i>
                 </button>
             </div>
-            <p class="category-details-help">Lägg bara till sådant som passar kategorin, till exempel märke, modell, registreringsnummer eller byggår.</p>
+            <p class="category-details-help">Det här gäller hela kategorin. Lägg fordons- och tillgångsuppgifter på respektive tillgång. Värden är valfria.</p>
             @if (categoryDetailInputs.Count == 0)
             {
                 <p class="category-details-empty">Inga uppgifter tillagda.</p>
@@ -517,8 +529,8 @@
                             <InputText id="@($"category-detail-label-{detail.Id}")" @bind-Value="detail.Label" placeholder="Ex. modell" maxlength="50" />
                         </div>
                         <div>
-                            <label for="@($"category-detail-value-{detail.Id}")">Värde</label>
-                            <InputText id="@($"category-detail-value-{detail.Id}")" @bind-Value="detail.Value" placeholder="Ange värde" maxlength="300" />
+                            <label for="@($"category-detail-value-{detail.Id}")">Värde (valfritt)</label>
+                            <InputText id="@($"category-detail-value-{detail.Id}")" @bind-Value="detail.Value" placeholder="Ex. fritext" maxlength="300" />
                         </div>
                         <button class="text-button row-action delete-action" type="button" aria-label="Ta bort uppgift @detail.Label" @onclick="() => RemoveCategoryDetail(detail)">
                             <i data-lucide="trash-2" aria-hidden="true"></i>
@@ -532,11 +544,11 @@
             }
             <button class="text-button add-category-detail" type="button" @onclick="AddCategoryDetail" disabled="@(categoryDetailInputs.Count >= MaxCategoryDetails)">
                 <i data-lucide="plus" aria-hidden="true"></i>
-                Lägg till uppgift
+                Lägg till kategoriinfo
             </button>
             <div class="modal-actions">
                 <button class="secondary-button" type="button" @onclick="CloseEditCategoryDetails">Avbryt</button>
-                <button class="primary-button" type="button" @onclick="SaveCategoryDetails">Spara uppgifter</button>
+                <button class="primary-button" type="button" @onclick="SaveCategoryDetails">Spara kategoriinfo</button>
             </div>
         </section>
     </div>
@@ -554,12 +566,69 @@
             </div>
             <EditForm Model="newSubCategory" OnValidSubmit="SaveSubCategory">
                 <DataAnnotationsValidator />
-                <label for="subcategory-group">Grupp (valfritt)</label>
-                <InputText id="subcategory-group" @bind-Value="newSubCategory.GroupName" placeholder="Ex. Sommarhus" maxlength="60" />
-
                 <label for="subcategory-name">Tillgångens namn</label>
                 <InputText id="subcategory-name" @bind-Value="newSubCategory.Name" placeholder="Ex. Volvo V70" maxlength="60" />
                 <ValidationMessage For="@(() => newSubCategory.Name)" />
+
+                <label for="subcategory-type">Typ</label>
+                <InputSelect id="subcategory-type" @bind-Value="newSubCategory.AssetType">
+                    <option value="">Välj typ</option>
+                    @foreach (var assetType in Enum.GetValues<AssetType>())
+                    {
+                        <option value="@assetType">@GetAssetTypeLabel(assetType)</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => newSubCategory.AssetType)" />
+
+                @if (newSubCategory.Details.Count > 0)
+                {
+                    <section class="asset-detail-editor" aria-label="Information om tillgången">
+                        <h3>Information om tillgången</h3>
+                        @foreach (var detail in newSubCategory.Details)
+                        {
+                            <div class="asset-detail-row" @key="detail.Id">
+                                <label for="@($"asset-detail-{detail.Id}")">@GetAssetDetailLabel(detail.Type)</label>
+                                <div class="asset-detail-value-row">
+                                    <InputText id="@($"asset-detail-{detail.Id}")" @bind-Value="detail.Value" placeholder="Valfritt" maxlength="300" />
+                                    <button class="text-button row-action delete-action" type="button" aria-label="Ta bort @GetAssetDetailLabel(detail.Type)" @onclick="() => RemoveAssetDetail(detail)">
+                                        <i data-lucide="trash-2" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </section>
+                }
+
+                @if (isAssetDetailSelectorOpen)
+                {
+                    <div class="asset-detail-add">
+                        <label for="asset-detail-type">Välj information</label>
+                        <InputSelect id="asset-detail-type" @bind-Value="newSubCategory.SelectedDetailType">
+                            <option value="">Välj uppgift</option>
+                            @foreach (var detailType in GetAvailableAssetDetailTypes())
+                            {
+                                <option value="@detailType">@GetAssetDetailLabel(detailType)</option>
+                            }
+                        </InputSelect>
+                        <button class="secondary-button" type="button" @onclick="AddAssetDetail" disabled="@(!newSubCategory.SelectedDetailType.HasValue)">
+                            Lägg till
+                        </button>
+                    </div>
+                }
+                <button class="text-button add-category-detail" type="button"
+                        @onclick="() => isAssetDetailSelectorOpen = !isAssetDetailSelectorOpen"
+                        disabled="@(newSubCategory.AssetType is null || GetAvailableAssetDetailTypes().Count == 0)">
+                    <i data-lucide="plus" aria-hidden="true"></i>
+                    Lägg till info om @(string.IsNullOrWhiteSpace(newSubCategory.Name) ? "tillgången" : newSubCategory.Name)
+                </button>
+
+                <label for="subcategory-group">Grupp (valfritt)</label>
+                <InputText id="subcategory-group" @bind-Value="newSubCategory.GroupName" placeholder="Ex. Sommarhus" maxlength="60" />
+
+                @if (!string.IsNullOrWhiteSpace(subCategoryError))
+                {
+                    <p class="category-details-error" role="alert">@subCategoryError</p>
+                }
 
                 <div class="modal-actions">
                     <button class="secondary-button" type="button" @onclick="CloseAddSubCategory">Avbryt</button>
@@ -769,6 +838,7 @@
     private bool eventInstructionsOnly;
     private NewCategoryInput newCategory = new();
     private NewSubCategoryInput newSubCategory = new();
+    private bool isAssetDetailSelectorOpen;
     private NewLogEntryInput newLogEntry = new();
     private SubCategory? targetSubCategory;
     private SubCategory? editingSubCategory;
@@ -783,6 +853,7 @@
     private bool isAddLogEntryOpen;
     private bool isEditCategoryDetailsOpen;
     private string? categoryDetailsError;
+    private string? subCategoryError;
     private string? photoError;
     private string? logEntryError;
 
@@ -886,10 +957,9 @@
         var populatedDetails = categoryDetailInputs
             .Where(detail => !string.IsNullOrWhiteSpace(detail.Label) || !string.IsNullOrWhiteSpace(detail.Value))
             .ToList();
-        if (populatedDetails.Any(detail =>
-            string.IsNullOrWhiteSpace(detail.Label) || string.IsNullOrWhiteSpace(detail.Value)))
+        if (populatedDetails.Any(detail => string.IsNullOrWhiteSpace(detail.Label)))
         {
-            categoryDetailsError = "Fyll i både uppgift och värde, eller ta bort den tomma raden.";
+            categoryDetailsError = "Skriv en uppgift eller ta bort den tomma raden.";
             return;
         }
 
@@ -1190,6 +1260,97 @@
 
     private static string FormatCurrency(decimal amount) => $"{FormatSwedishNumber(amount, "N2")} kr";
 
+    private static string GetAssetTypeLabel(AssetType assetType) => assetType switch
+    {
+        AssetType.Vehicle => "Bil",
+        AssetType.Property => "Bostad",
+        AssetType.Bicycle => "Cykel",
+        AssetType.Equipment => "Utrustning",
+        AssetType.Other => "Övrigt",
+        _ => throw new ArgumentOutOfRangeException(nameof(assetType))
+    };
+
+    private static List<AssetDetailType> GetAssetDetailTypes(AssetType assetType) => assetType switch
+    {
+        AssetType.Vehicle =>
+        [
+            AssetDetailType.Brand,
+            AssetDetailType.Model,
+            AssetDetailType.RegistrationNumber,
+            AssetDetailType.ModelYear,
+            AssetDetailType.Mileage,
+            AssetDetailType.Fuel,
+            AssetDetailType.Value
+        ],
+        AssetType.Property =>
+        [
+            AssetDetailType.Address,
+            AssetDetailType.PropertyDesignation,
+            AssetDetailType.ConstructionYear,
+            AssetDetailType.LivingArea,
+            AssetDetailType.HeatingSystem,
+            AssetDetailType.Value
+        ],
+        AssetType.Bicycle =>
+        [
+            AssetDetailType.Brand,
+            AssetDetailType.Model,
+            AssetDetailType.FrameNumber,
+            AssetDetailType.ModelYear,
+            AssetDetailType.WheelSize,
+            AssetDetailType.Value
+        ],
+        AssetType.Equipment =>
+        [
+            AssetDetailType.Brand,
+            AssetDetailType.Model,
+            AssetDetailType.SerialNumber,
+            AssetDetailType.Location,
+            AssetDetailType.PurchaseDate,
+            AssetDetailType.Value
+        ],
+        AssetType.Other =>
+        [
+            AssetDetailType.Brand,
+            AssetDetailType.Model,
+            AssetDetailType.SerialNumber,
+            AssetDetailType.Location,
+            AssetDetailType.PurchaseDate,
+            AssetDetailType.Value
+        ],
+        _ => []
+    };
+
+    private static string GetAssetDetailLabel(AssetDetailType detailType) => detailType switch
+    {
+        AssetDetailType.Brand => "Märke",
+        AssetDetailType.Model => "Modell",
+        AssetDetailType.RegistrationNumber => "Registreringsnummer",
+        AssetDetailType.ModelYear => "Årsmodell",
+        AssetDetailType.Mileage => "Miltal (km)",
+        AssetDetailType.Fuel => "Drivmedel",
+        AssetDetailType.Address => "Adress",
+        AssetDetailType.PropertyDesignation => "Fastighetsbeteckning",
+        AssetDetailType.LivingArea => "Boyta",
+        AssetDetailType.ConstructionYear => "Byggår",
+        AssetDetailType.HeatingSystem => "Värmesystem",
+        AssetDetailType.FrameNumber => "Ramnummer",
+        AssetDetailType.WheelSize => "Hjulstorlek",
+        AssetDetailType.SerialNumber => "Serienummer",
+        AssetDetailType.Location => "Placering",
+        AssetDetailType.PurchaseDate => "Inköpsdatum",
+        AssetDetailType.Value => "Värde",
+        _ => throw new ArgumentOutOfRangeException(nameof(detailType))
+    };
+
+    private static List<AssetDetail> ToAssetDetails(IEnumerable<AssetDetailInput> details) =>
+        details.Select(detail => new AssetDetail
+        {
+            Id = detail.Id,
+            Type = detail.Type,
+            Value = detail.Value.Trim()
+        }).ToList();
+
     private static string FormatSwedishNumber(decimal value, string format)
     {
         var formatted = value.ToString(format, CultureInfo.InvariantCulture);
@@ -1247,6 +1408,12 @@
                         ContainsSearchText(detail.Label, query) ||
                         ContainsSearchText(detail.Value, query))
                     .Select(detail => $"{detail.Label}: {detail.Value}")
+                    .Concat(category.SubCategories
+                        .SelectMany(asset => asset.Details
+                            .Where(detail =>
+                                ContainsSearchText(GetAssetDetailLabel(detail.Type), query) ||
+                                ContainsSearchText(detail.Value, query))
+                            .Select(detail => $"{asset.Name} · {GetAssetDetailLabel(detail.Type)}: {detail.Value}")))
                     .ToList();
                 var categoryNameMatches = ContainsSearchText(category.Name, query);
                 return (Category: category, MatchingDetails: matchingDetails, CategoryNameMatches: categoryNameMatches);
@@ -1450,7 +1617,8 @@
 
         var subCategoryCount = category.SubCategories.Count;
         var logEntryCount = category.SubCategories.Sum(subCategory => subCategory.LogEntries.Count);
-        var detailCount = category.Details.Count;
+        var detailCount = category.Details.Count +
+            category.SubCategories.Sum(subCategory => subCategory.Details.Count);
         var confirmed = await JS.InvokeAsync<bool>(
             "confirm",
             $"Ta bort kategorin ”{category.Name}” och all tillhörande data ({subCategoryCount} tillgångar, {logEntryCount} händelser och {detailCount} uppgifter)? Detta går inte att ångra.");
@@ -1472,10 +1640,17 @@
     {
         editingSubCategory = null;
         newSubCategory = new NewSubCategoryInput();
+        isAssetDetailSelectorOpen = false;
+        subCategoryError = null;
         isAddSubCategoryOpen = true;
     }
 
-    private void CloseAddSubCategory() => isAddSubCategoryOpen = false;
+    private void CloseAddSubCategory()
+    {
+        isAddSubCategoryOpen = false;
+        isAssetDetailSelectorOpen = false;
+        subCategoryError = null;
+    }
 
     private void OpenEditSubCategory(SubCategory subCategory)
     {
@@ -1483,15 +1658,66 @@
         newSubCategory = new NewSubCategoryInput
         {
             Name = subCategory.Name,
-            GroupName = subCategory.GroupName ?? string.Empty
+            GroupName = subCategory.GroupName ?? string.Empty,
+            AssetType = subCategory.AssetType,
+            Details = subCategory.Details
+                .Select(detail => new AssetDetailInput
+                {
+                    Id = detail.Id,
+                    Type = detail.Type,
+                    Value = detail.Value
+                })
+                .ToList()
         };
+        isAssetDetailSelectorOpen = false;
+        subCategoryError = null;
         isAddSubCategoryOpen = true;
+    }
+
+    private List<AssetDetailType> GetAvailableAssetDetailTypes()
+    {
+        if (newSubCategory.AssetType is not { } assetType)
+        {
+            return [];
+        }
+
+        return GetAssetDetailTypes(assetType)
+            .Where(type => newSubCategory.Details.All(detail => detail.Type != type))
+            .ToList();
+    }
+
+    private void AddAssetDetail()
+    {
+        if (newSubCategory.SelectedDetailType is not { } detailType ||
+            newSubCategory.Details.Count >= MaxCategoryDetails ||
+            !GetAvailableAssetDetailTypes().Contains(detailType))
+        {
+            return;
+        }
+
+        newSubCategory.Details.Add(new AssetDetailInput { Type = detailType });
+        newSubCategory.SelectedDetailType = null;
+        isAssetDetailSelectorOpen = false;
+    }
+
+    private void RemoveAssetDetail(AssetDetailInput detail)
+    {
+        newSubCategory.Details.Remove(detail);
     }
 
     private async Task SaveSubCategory()
     {
-        if (selectedCategory is null)
+        if (selectedCategory is null || newSubCategory.AssetType is not { } assetType)
         {
+            return;
+        }
+
+        if (newSubCategory.Details.Count > MaxCategoryDetails ||
+            newSubCategory.Details.Any(detail =>
+                !Enum.IsDefined(detail.Type) || detail.Value.Length > 300) ||
+            newSubCategory.Details.Select(detail => detail.Type).Distinct().Count() != newSubCategory.Details.Count)
+        {
+            subCategoryError = "Kontrollera att varje uppgift är unik och att värdet är högst 300 tecken.";
             return;
         }
 
@@ -1501,6 +1727,8 @@
             {
                 Name = newSubCategory.Name.Trim(),
                 GroupName = string.IsNullOrWhiteSpace(newSubCategory.GroupName) ? null : newSubCategory.GroupName.Trim(),
+                AssetType = assetType,
+                Details = ToAssetDetails(newSubCategory.Details),
                 IsSampleData = false
             });
         }
@@ -1508,6 +1736,8 @@
         {
             editingSubCategory.Name = newSubCategory.Name.Trim();
             editingSubCategory.GroupName = string.IsNullOrWhiteSpace(newSubCategory.GroupName) ? null : newSubCategory.GroupName.Trim();
+            editingSubCategory.AssetType = assetType;
+            editingSubCategory.Details = ToAssetDetails(newSubCategory.Details);
             editingSubCategory.IsSampleData = false;
         }
 
@@ -2227,8 +2457,10 @@
             string.Join(";", new[]
             {
                 "Kategori",
-                "Tillgångsuppgifter",
+                "Kategoriuppgifter",
                 "Tillgång",
+                "Tillgångstyp",
+                "Tillgångsuppgifter",
                 "Grupp",
                 "Datum",
                 "Händelse",
@@ -2257,6 +2489,12 @@
                                 .Select(detail => $"{detail.Label}: {detail.Value}")),
                             protectSpreadsheetFormula: true),
                         EscapeCsvField(subCategory.Name, protectSpreadsheetFormula: true),
+                        EscapeCsvField(GetAssetTypeLabel(subCategory.AssetType)),
+                        EscapeCsvField(
+                            string.Join(" | ", subCategory.Details
+                                .Where(detail => !string.IsNullOrWhiteSpace(detail.Value))
+                                .Select(detail => $"{GetAssetDetailLabel(detail.Type)}: {detail.Value}")),
+                            protectSpreadsheetFormula: true),
                         EscapeCsvField(subCategory.GroupName, protectSpreadsheetFormula: true),
                         EscapeCsvField(entry.Date.ToString("yyyy-MM-dd", SwedishCulture)),
                         EscapeCsvField(entry.Title, protectSpreadsheetFormula: true),
@@ -2303,7 +2541,7 @@
             var backup = await JsonSerializer.DeserializeAsync<LogBackup>(stream, BackupJsonOptions);
             ValidateBackup(backup);
             MigrateLegacyRepeatIntervals(backup!.Categories);
-            backup.FormatVersion = 2;
+            backup.FormatVersion = LogBackup.CurrentFormatVersion;
             ValidateBackup(backup);
 
             var confirmed = await JS.InvokeAsync<bool>(
@@ -2345,7 +2583,9 @@
 
     private static void ValidateBackup(LogBackup? backup)
     {
-        if (backup is null || backup.FormatVersion is < 1 or > 2)
+        if (backup is null ||
+            backup.FormatVersion < 1 ||
+            backup.FormatVersion > LogBackup.CurrentFormatVersion)
         {
             throw new InvalidDataException("Säkerhetskopian har ett format som inte stöds.");
         }
@@ -2376,8 +2616,12 @@
             foreach (var detail in category.Details)
             {
                 if (detail is null || detail.Id == Guid.Empty || !detailIds.Add(detail.Id) ||
-                    string.IsNullOrWhiteSpace(detail.Label) || detail.Label.Length > 50 ||
-                    string.IsNullOrWhiteSpace(detail.Value) || detail.Value.Length > 300)
+                    string.IsNullOrWhiteSpace(detail.Label) || detail.Label.Length > 50)
+                {
+                    throw new InvalidDataException($"Kategorin ”{category.Name}” innehåller ogiltiga uppgifter.");
+                }
+                detail.Value ??= string.Empty;
+                if (detail.Value.Length > 300)
                 {
                     throw new InvalidDataException($"Kategorin ”{category.Name}” innehåller ogiltiga uppgifter.");
                 }
@@ -2394,9 +2638,32 @@
                 {
                     throw new InvalidDataException($"En underkategori i ”{category.Name}” saknar ett giltigt namn.");
                 }
-                if (subCategory.GroupName?.Length > 60 || subCategory.LogEntries is null)
+                if (!Enum.IsDefined(subCategory.AssetType) ||
+                    subCategory.GroupName?.Length > 60 ||
+                    subCategory.Details is null ||
+                    subCategory.Details.Count > MaxCategoryDetails ||
+                    subCategory.LogEntries is null)
                 {
                     throw new InvalidDataException($"Underkategorin ”{subCategory.Name}” innehåller ogiltiga uppgifter.");
+                }
+
+                var assetDetailIds = new HashSet<Guid>();
+                var assetDetailTypes = new HashSet<AssetDetailType>();
+                foreach (var detail in subCategory.Details)
+                {
+                    if (detail is null ||
+                        detail.Id == Guid.Empty ||
+                        !assetDetailIds.Add(detail.Id) ||
+                        !Enum.IsDefined(detail.Type) ||
+                        !assetDetailTypes.Add(detail.Type))
+                    {
+                        throw new InvalidDataException($"Tillgången ”{subCategory.Name}” innehåller ogiltiga uppgifter.");
+                    }
+                    detail.Value ??= string.Empty;
+                    if (detail.Value.Length > 300)
+                    {
+                        throw new InvalidDataException($"Tillgången ”{subCategory.Name}” innehåller ogiltiga uppgifter.");
+                    }
                 }
 
                 logEntryCount += subCategory.LogEntries.Count;
@@ -2566,8 +2833,24 @@
         [System.ComponentModel.DataAnnotations.StringLength(60, ErrorMessage = "Namnet får vara högst 60 tecken.")]
         public string Name { get; set; } = string.Empty;
 
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Välj en typ för tillgången.")]
+        public AssetType? AssetType { get; set; }
+
         [System.ComponentModel.DataAnnotations.StringLength(60, ErrorMessage = "Gruppen får vara högst 60 tecken.")]
         public string GroupName { get; set; } = string.Empty;
+
+        public AssetDetailType? SelectedDetailType { get; set; }
+
+        public List<AssetDetailInput> Details { get; set; } = [];
+    }
+
+    private sealed class AssetDetailInput
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        public AssetDetailType Type { get; set; }
+
+        public string Value { get; set; } = string.Empty;
     }
 
     private sealed class NewLogEntryInput

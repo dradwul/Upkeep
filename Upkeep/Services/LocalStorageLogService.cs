@@ -47,6 +47,7 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
                 new SubCategory
                 {
                     Name = "Volvo V70",
+                    AssetType = AssetType.Vehicle,
                     IsSampleData = true,
                     LogEntries =
                     [
@@ -86,6 +87,7 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
                 new SubCategory
                 {
                     Name = "Villan",
+                    AssetType = AssetType.Property,
                     IsSampleData = true,
                     LogEntries =
                     [
@@ -155,14 +157,14 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
             if (category.Name.Equals("Bilar", StringComparison.OrdinalIgnoreCase) ||
                 category.Name.Equals("Bilen", StringComparison.OrdinalIgnoreCase))
             {
-                var asset = MoveSampleEntriesToAsset(category, "Volvo V70", ref changed);
+                var asset = MoveSampleEntriesToAsset(category, "Volvo V70", AssetType.Vehicle, ref changed);
                 EnsureSampleTask(asset, "Byta bromsskivor", "Bromsskivorna behöver bytas fram.",
                     ["Köp bromsskivor", "Byt bromsskivor"], ref changed);
             }
             else if (category.Name.Equals("Huset", StringComparison.OrdinalIgnoreCase) ||
                      category.Name.Equals("Hemmet", StringComparison.OrdinalIgnoreCase))
             {
-                var asset = MoveSampleEntriesToAsset(category, "Villan", ref changed);
+                var asset = MoveSampleEntriesToAsset(category, "Villan", AssetType.Property, ref changed);
                 EnsureSampleTask(asset, "Byta filter i pannrummet", string.Empty,
                     ["Stäng av värmepumpen", "Byt filtret och starta pumpen igen"], ref changed);
             }
@@ -174,6 +176,7 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
     private static SubCategory MoveSampleEntriesToAsset(
         Category category,
         string assetName,
+        AssetType assetType,
         ref bool changed)
     {
         var subCategory = category.SubCategories.FirstOrDefault(subCategory =>
@@ -182,6 +185,12 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
         {
             subCategory = new SubCategory { Name = assetName, IsSampleData = true };
             category.SubCategories.Add(subCategory);
+            changed = true;
+        }
+
+        if (subCategory.AssetType != assetType)
+        {
+            subCategory.AssetType = assetType;
             changed = true;
         }
 

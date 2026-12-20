@@ -919,6 +919,57 @@ a {
     font-size: 13px;
 }
 
+.asset-profile {
+    margin: 0 14px 12px 60px;
+}
+
+.asset-detail-editor {
+    margin: 20px 0 12px;
+}
+
+.asset-detail-editor h3 {
+    margin: 0 0 10px;
+    font: 500 14px/1.3 var(--font-heading);
+}
+
+.asset-detail-row {
+    margin-top: 10px;
+}
+
+.asset-detail-row > label,
+.asset-detail-add > label {
+    display: block;
+    margin-bottom: 5px;
+}
+
+.asset-detail-value-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 8px;
+}
+
+.asset-detail-value-row input {
+    margin: 0;
+}
+
+.asset-detail-add {
+    margin: 14px 0 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+}
+
+.asset-detail-add > label {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.asset-detail-add select {
+    margin: 0;
+}
+
 .event-filter-section {
     margin: 14px 0;
     padding: 14px;
@@ -1466,6 +1517,10 @@ select:focus-visible {
 
     .subcategory-copy h3 {
         overflow-wrap: anywhere;
+    }
+
+    .asset-profile {
+        margin-left: 14px;
     }
 
     .add-log-button {

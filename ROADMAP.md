@@ -82,6 +82,8 @@ touch screens, and do not hide overdue or undated open tasks unexpectedly.
 Address requests 8 and 10.
 
 - [ ] Group optional fields and keep the common task form focused.
+- [x] Give each asset an explicit type and allow optional type-specific details;
+  require only the asset name and type.
 - [ ] Treat mileage as vehicle-specific. Do not infer this from an icon alone:
   icons are presentation, not reliable data types. Add an explicit asset type
   or configurable fields if automatic field selection is needed.
