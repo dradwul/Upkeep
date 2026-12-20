@@ -514,7 +514,7 @@
                     <div class="category-detail-row" @key="detail.Id">
                         <div>
                             <label for="@($"category-detail-label-{detail.Id}")">Uppgift</label>
-                            <InputText id="@($"category-detail-label-{detail.Id}")" @bind-Value="detail.Label" placeholder="Till exempel Modell" maxlength="50" />
+                            <InputText id="@($"category-detail-label-{detail.Id}")" @bind-Value="detail.Label" placeholder="Ex. modell" maxlength="50" />
                         </div>
                         <div>
                             <label for="@($"category-detail-value-{detail.Id}")">Värde</label>
@@ -684,7 +684,7 @@
                     @foreach (var instruction in newLogEntry.Instructions)
                     {
                         <div class="instruction-editor-row" @key="instruction.Id">
-                            <InputText @bind-Value="instruction.Text" placeholder="Till exempel Fyll på 25 kg salttabletter" maxlength="@MaxInstructionTextLength" />
+                            <InputText @bind-Value="instruction.Text" placeholder="Ex. fyll på 25 kg salttabletter" maxlength="@MaxInstructionTextLength" />
                             <button class="text-button row-action delete-action" type="button" aria-label="Ta bort instruktion" @onclick="() => RemoveLogInstruction(instruction)">
                                 <i data-lucide="trash-2" aria-hidden="true"></i>
                             </button>
@@ -1407,7 +1407,7 @@
     {
         "car" => "Bilar",
         "home" => "Bostäder",
-        _ => "Till exempel Sommarhuset"
+        _ => "Ex. sommarhuset"
     };
 
     private void CloseAddCategory()
