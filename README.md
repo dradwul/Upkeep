@@ -19,9 +19,10 @@ Log entries can optionally include a follow-up date, a repeat interval in days, 
 
 Use **Verktyg** > **Ladda ner kalenderfil** to export scheduled follow-ups as a timestamped `.ics` file, including daily, monthly, or yearly recurrence rules and a calendar alarm. Import the file into your phone's calendar app to receive its notifications. This is a one-time export, not a live calendar sync: export and import the file again when you change schedules. Reminder delivery depends on the calendar app's import and notification settings. Backup, CSV, restore, and sample-data actions are also grouped under **Verktyg**.
 
-### Roadmap
-
-- Add push notifications in a later phase. Reliable push delivery requires a push service/backend; the current static GitHub Pages app and local browser storage cannot deliver notifications while the app is closed.
+See [ROADMAP.md](ROADMAP.md) for planned task workflow, recurrence, interface, and
+family-sharing work. Push notifications remain a later phase because reliable
+delivery requires a backend; the current static app and local browser storage
+cannot notify while the app is closed.
 
 The dashboard search finds categories by name or by their profile detail labels and values, including categories without log entries. It also searches log entry titles, notes, brands, models, specifications, and category or subcategory names. Selecting a result opens its category.
 
