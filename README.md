@@ -6,6 +6,7 @@ A Swedish-first personal maintenance and asset logbook built as a Blazor WebAsse
 
 ```text
 Upkeep/
+  Components/   Shared UI components, such as inline icons
   Models/       Category, asset types/details, SubCategory, LogEntry, LogInstruction, and recurrence models
   Pages/        Dashboard and routed pages
   Services/     ILogService and browser local-storage implementation

@@ -32,9 +32,8 @@ jobs:
         with:
           enablement: true
 
-      - name: Publish Blazor app
-        run: dotnet publish Upkeep/Upkeep.csproj --configuration Release --output publish
-
+      # Before publish: the service worker manifest holds a hash of index.html, and the
+      # browser refuses to install the service worker if the file changes afterwards.
       - name: Set GitHub Pages base path
         shell: bash
         run: |
@@ -45,9 +44,23 @@ jobs:
             base_path="/${repository_name}/"
           fi
 
-          sed -i "s|<base href=\"/\" />|<base href=\"${base_path}\" />|" publish/wwwroot/index.html
-          sed -i "s|const base = \"/\";|const base = \"${base_path}\";|" publish/wwwroot/service-worker.js
-          cp publish/wwwroot/index.html publish/wwwroot/404.html
+          sed -i "s|<base href=\"/\" />|<base href=\"${base_path}\" />|" Upkeep/wwwroot/index.html
+          sed -i "s|const base = \"/\";|const base = \"${base_path}\";|" Upkeep/wwwroot/service-worker.published.js
+
+      - name: Publish Blazor app
+        run: dotnet publish Upkeep/Upkeep.csproj --configuration Release --output publish
+
+      - name: Check that the service worker can install
+        shell: bash
+        run: |
+          hash="sha256-$(openssl dgst -sha256 -binary publish/wwwroot/index.html | base64)"
+          if ! grep -qF "$hash" publish/wwwroot/service-worker-assets.js; then
+            echo "::error::index.html does not match its hash in service-worker-assets.js"
+            exit 1
+          fi
+
+      - name: Add 404 page
+        run: cp publish/wwwroot/index.html publish/wwwroot/404.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

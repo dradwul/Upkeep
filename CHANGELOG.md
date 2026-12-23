@@ -4,6 +4,15 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ## [Unreleased]
 
+### Fixed
+
+- Set the GitHub Pages base path before publishing, so `index.html` matches its hash in the service worker manifest and the offline cache and update prompt can install. The workflow now stops if they differ.
+- Draw icons inline instead of loading Lucide from a CDN, so they work offline and the theme button switches between moon and sun.
+
+### Removed
+
+- Remove unused project-template files: the Counter and Weather pages, the navigation menu, sample weather data, and Bootstrap.
+
 ### Added
 
 - Add required asset names and types with optional, type-specific information fields for cars, homes, bicycles, equipment, and other assets.

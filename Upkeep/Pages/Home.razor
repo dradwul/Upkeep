@@ -18,7 +18,7 @@
             </span><span class="brand-keep">keep</span>
         </a>
         <button class="theme-toggle" type="button" @onclick="ToggleTheme" aria-label="Växla färgtema">
-            <i data-lucide="@(isDarkMode ? "sun" : "moon")"></i>
+            <Icon Name="@(isDarkMode ? "sun" : "moon")" />
         </button>
     </header>
 
@@ -26,7 +26,7 @@
         <section class="welcome-section">
             <h1>Översikt</h1>
             <button class="primary-button add-category-button" type="button" @onclick="OpenAddCategory">
-                <i data-lucide="plus" aria-hidden="true"></i>
+                <Icon Name="plus" />
                 <span>Ny kategori</span>
             </button>
         </section>
@@ -35,7 +35,7 @@
         {
             <section class="log-search" aria-label="Sök i kategorier och loggbok">
                 <div class="search-box">
-                    <i data-lucide="search" aria-hidden="true"></i>
+                    <Icon Name="search" />
                     <label class="visually-hidden" for="log-search-input">Sök i kategorier och loggbok</label>
                     <input id="log-search-input"
                            type="search"
@@ -46,7 +46,7 @@
                     @if (!string.IsNullOrWhiteSpace(searchQuery))
                     {
                         <button class="search-clear" type="button" aria-label="Rensa sökning" @onclick="() => searchQuery = string.Empty">
-                            <i data-lucide="x" aria-hidden="true"></i>
+                            <Icon Name="x" />
                         </button>
                     }
                 </div>
@@ -100,30 +100,30 @@
                 <h2 id="category-heading">Kategorier</h2>
                 <details class="utility-menu">
                     <summary class="secondary-button utility-menu-trigger">
-                        <i data-lucide="ellipsis" aria-hidden="true"></i>
+                        <Icon Name="ellipsis" />
                         Verktyg
                     </summary>
                     <div class="utility-menu-panel">
                         <button class="utility-menu-item" type="button" @onclick="ExportBackup">
-                            <i data-lucide="download" aria-hidden="true"></i>
+                            <Icon Name="download" />
                             <span>Exportera backup</span>
                         </button>
                         @if (HasLogEntries)
                         {
                             <button class="utility-menu-item" type="button" @onclick="ExportCsv">
-                                <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+                                <Icon Name="file-spreadsheet" />
                                 <span>Exportera CSV</span>
                             </button>
                         }
                         <InputFile id="backup-file" OnChange="ImportBackup" accept=".json,application/json" />
                         <label class="utility-menu-item import-backup-button" for="backup-file">
-                            <i data-lucide="upload" aria-hidden="true"></i>
+                            <Icon Name="upload" />
                             <span>Återställ backup</span>
                         </label>
                         @if (HasScheduledEntries)
                         {
                             <button class="utility-menu-item" type="button" @onclick="ExportCalendar">
-                                <i data-lucide="calendar-days" aria-hidden="true"></i>
+                                <Icon Name="calendar-days" />
                                 <span>Ladda ner kalenderfil</span>
                             </button>
                             <p class="calendar-export-help">Importera i kalenderappen. Exportera igen när schemat ändras.</p>
@@ -131,7 +131,7 @@
                         @if (HasSampleData)
                         {
                             <button class="utility-menu-item utility-menu-danger" type="button" @onclick="ClearSampleData">
-                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                                <Icon Name="trash-2" />
                                 <span>Rensa exempeldata</span>
                             </button>
                         }
@@ -166,7 +166,7 @@
                                     type="button"
                                     @onclick="() => SelectCategory(category)"
                                     aria-pressed="@(selectedCategory?.Id == category.Id)">
-                                <span class="category-icon"><i data-lucide="@category.Icon" aria-hidden="true"></i></span>
+                                <span class="category-icon"><Icon Name="@category.Icon" /></span>
                                 <span class="category-card-copy">
                                     <span class="category-name">@category.Name</span>
                                     <span class="category-meta">@GetCategorySummary(category)</span>
@@ -174,10 +174,10 @@
                             </button>
                             <div class="category-card-actions">
                                 <button class="text-button row-action" type="button" aria-label="Redigera kategori @category.Name" @onclick="() => OpenEditCategory(category)">
-                                    <i data-lucide="pencil" aria-hidden="true"></i>
+                                    <Icon Name="pencil" />
                                 </button>
                                 <button class="text-button row-action delete-action" type="button" aria-label="Ta bort kategori @category.Name" @onclick="() => DeleteCategory(category)">
-                                    <i data-lucide="trash-2" aria-hidden="true"></i>
+                                    <Icon Name="trash-2" />
                                 </button>
                             </div>
                         </article>
@@ -350,7 +350,7 @@
                             {
                                 <article class="subcategory-card">
                                     <div class="subcategory-row">
-                                        <span class="subcategory-icon"><i data-lucide="folder" aria-hidden="true"></i></span>
+                                        <span class="subcategory-icon"><Icon Name="folder" /></span>
                                         <div class="subcategory-copy">
                                             <h3>@subCategory.Name</h3>
                                             <p>@GetAssetTypeLabel(subCategory.AssetType) · @(subCategory.LogEntries.Count == 0
@@ -359,10 +359,10 @@
                                         </div>
                                         <button class="text-button add-log-button" type="button" @onclick="() => OpenAddLogEntry(subCategory)">Ny händelse</button>
                                         <button class="text-button row-action" type="button" aria-label="Redigera tillgång @subCategory.Name" @onclick="() => OpenEditSubCategory(subCategory)">
-                                            <i data-lucide="pencil" aria-hidden="true"></i>
+                                            <Icon Name="pencil" />
                                         </button>
                                         <button class="text-button row-action delete-action" type="button" aria-label="Ta bort tillgång @subCategory.Name" @onclick="() => DeleteSubCategory(subCategory)">
-                                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                                            <Icon Name="trash-2" />
                                         </button>
                                     </div>
                                     @if (subCategory.Details.Any(detail => !string.IsNullOrWhiteSpace(detail.Value)))
@@ -437,10 +437,10 @@
                                                             <button class="text-button task-complete-button" type="button" @onclick="() => OpenCompleteReminder(new MaintenanceReminder(selectedCategory, subCategory, entry))">Klart</button>
                                                         }
                                                         <button class="text-button row-action" type="button" aria-label="Redigera händelse @entry.Title" @onclick="() => OpenEditLogEntry(subCategory, entry)">
-                                                            <i data-lucide="pencil" aria-hidden="true"></i>
+                                                            <Icon Name="pencil" />
                                                         </button>
                                                         <button class="text-button row-action delete-action" type="button" aria-label="Ta bort händelse @entry.Title" @onclick="() => DeleteLogEntry(subCategory, entry)">
-                                                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                                                            <Icon Name="trash-2" />
                                                         </button>
                                                     </div>
                                                 </article>
@@ -468,7 +468,7 @@
             <div class="modal-heading">
                 <h2 id="modal-heading">@(editingCategory is null ? "Ny kategori" : "Redigera kategori")</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseAddCategory">
-                    <i data-lucide="x"></i>
+                    <Icon Name="x" />
                 </button>
             </div>
             <EditForm Model="newCategory" OnValidSubmit="SaveCategory">
@@ -512,7 +512,7 @@
             <div class="modal-heading">
                 <h2 id="category-details-heading">Kategoriinfo · @editingCategoryDetails.Name</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseEditCategoryDetails">
-                    <i data-lucide="x"></i>
+                    <Icon Name="x" />
                 </button>
             </div>
             <p class="category-details-help">Det här gäller hela kategorin. Lägg fordons- och tillgångsuppgifter på respektive tillgång. Värden är valfria.</p>
@@ -533,7 +533,7 @@
                             <InputText id="@($"category-detail-value-{detail.Id}")" @bind-Value="detail.Value" placeholder="Ex. fritext" maxlength="300" />
                         </div>
                         <button class="text-button row-action delete-action" type="button" aria-label="Ta bort uppgift @detail.Label" @onclick="() => RemoveCategoryDetail(detail)">
-                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                            <Icon Name="trash-2" />
                         </button>
                     </div>
                 }
@@ -543,7 +543,7 @@
                 <p class="category-details-error" role="alert">@categoryDetailsError</p>
             }
             <button class="text-button add-category-detail" type="button" @onclick="AddCategoryDetail" disabled="@(categoryDetailInputs.Count >= MaxCategoryDetails)">
-                <i data-lucide="plus" aria-hidden="true"></i>
+                <Icon Name="plus" />
                 Lägg till kategoriinfo
             </button>
             <div class="modal-actions">
@@ -561,7 +561,7 @@
             <div class="modal-heading">
                 <h2 id="subcategory-modal-heading">@(editingSubCategory is null ? "Ny tillgång" : "Redigera tillgång")</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseAddSubCategory">
-                    <i data-lucide="x"></i>
+                    <Icon Name="x" />
                 </button>
             </div>
             <EditForm Model="newSubCategory" OnValidSubmit="SaveSubCategory">
@@ -591,7 +591,7 @@
                                 <div class="asset-detail-value-row">
                                     <InputText id="@($"asset-detail-{detail.Id}")" @bind-Value="detail.Value" placeholder="Valfritt" maxlength="300" />
                                     <button class="text-button row-action delete-action" type="button" aria-label="Ta bort @GetAssetDetailLabel(detail.Type)" @onclick="() => RemoveAssetDetail(detail)">
-                                        <i data-lucide="trash-2" aria-hidden="true"></i>
+                                        <Icon Name="trash-2" />
                                     </button>
                                 </div>
                             </div>
@@ -618,7 +618,7 @@
                 <button class="text-button add-category-detail" type="button"
                         @onclick="() => isAssetDetailSelectorOpen = !isAssetDetailSelectorOpen"
                         disabled="@(newSubCategory.AssetType is null || GetAvailableAssetDetailTypes().Count == 0)">
-                    <i data-lucide="plus" aria-hidden="true"></i>
+                    <Icon Name="plus" />
                     Lägg till info om @(string.IsNullOrWhiteSpace(newSubCategory.Name) ? "tillgången" : newSubCategory.Name)
                 </button>
 
@@ -646,7 +646,7 @@
             <div class="modal-heading">
                 <h2 id="log-modal-heading">@(completingReminder is not null ? "Registrera utfört" : editingLogEntry is null ? "Ny händelse" : "Redigera händelse") · @targetSubCategory.Name</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseAddLogEntry">
-                    <i data-lucide="x"></i>
+                    <Icon Name="x" />
                 </button>
             </div>
             <EditForm Model="newLogEntry" OnValidSubmit="CreateLogEntry">
@@ -747,7 +747,7 @@
                     <div class="section-heading">
                         <h3>Instruktioner</h3>
                         <button class="text-button" type="button" @onclick="AddLogInstruction" disabled="@(newLogEntry.Instructions.Count >= MaxInstructionsPerEntry)">
-                            <i data-lucide="plus" aria-hidden="true"></i> Lägg till punkt
+                            <Icon Name="plus" /> Lägg till punkt
                         </button>
                     </div>
                     @foreach (var instruction in newLogEntry.Instructions)
@@ -755,7 +755,7 @@
                         <div class="instruction-editor-row" @key="instruction.Id">
                             <InputText @bind-Value="instruction.Text" placeholder="Ex. fyll på 25 kg salttabletter" maxlength="@MaxInstructionTextLength" />
                             <button class="text-button row-action delete-action" type="button" aria-label="Ta bort instruktion" @onclick="() => RemoveLogInstruction(instruction)">
-                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                                <Icon Name="trash-2" />
                             </button>
                         </div>
                     }
@@ -778,7 +778,7 @@
                                     <img src="@photo.DataUrl" alt="@photo.FileName" />
                                     <span>@photo.FileName</span>
                                     <button class="text-button row-action delete-action" type="button" aria-label="Ta bort foto @photo.FileName" @onclick="() => RemoveLogPhoto(photo)">
-                                        <i data-lucide="trash-2" aria-hidden="true"></i>
+                                        <Icon Name="trash-2" />
                                     </button>
                                 </div>
                             }
@@ -877,11 +877,6 @@
         var storedTheme = await JS.InvokeAsync<string?>("localStorage.getItem", ThemeStorageKey);
         isDarkMode = storedTheme == "dark";
         await ApplyTheme();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        await JS.InvokeVoidAsync("lucide.createIcons");
     }
 
     private async Task ToggleTheme()
