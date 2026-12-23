@@ -24,6 +24,8 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Plan tasks without an asset, directly in a category, for example family, health, or travel. Backups use format version 4; older backups can still be restored.
+- Suggest the categories Familjen, Hälsa, and Resor, with their own icons.
 - Add a task directly from the overview, with an asset and an optional date.
 - Tick a task on the overview to mark it as done today, with undo.
 - Add required asset names and types with optional, type-specific information fields for cars, homes, bicycles, equipment, and other assets.

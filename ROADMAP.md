@@ -42,6 +42,13 @@ Address request 2.
 **Acceptance:** [x] A family member can find a task by asset, see its steps,
 and mark individual steps complete without confusing the task with its history.
 
+## Phase 2b: Plan more than maintenance
+
+- [x] Let a category hold tasks of its own, without an asset, such as a dentist
+  appointment or a trip.
+- [x] Leave out brand, model, specifications, and mileage for those tasks.
+- [x] Keep existing data and older backups working.
+
 ## Phase 3: Make recurrence dates practical
 
 Address request 4.

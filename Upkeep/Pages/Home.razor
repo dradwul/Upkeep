@@ -123,7 +123,7 @@
                                                 <button class="search-result" type="button" @onclick="() => ShowCategory(result.Category)">
                                                     <span class="search-result-copy">
                                                         <strong>@result.Entry.Title</strong>
-                                                        <span>@result.Category.Name · @result.SubCategory.Name</span>
+                                                        <span>@result.SubCategory.PathIn(result.Category)</span>
                                                     </span>
                                                     <time datetime="@result.Entry.Date.ToString("yyyy-MM-dd")">
                                                         @result.Entry.Date.ToString("yyyy-MM-dd", SwedishCulture)
@@ -141,20 +141,12 @@
 
             <div class="stil-grid overview-grid">
                 <div class="stil-col-12 stil-col-md-8">
-                    @if (HasAssets)
+                    @if (categories.Count > 0)
                     {
                         <form class="quick-add" aria-label="Lägg till uppgift" @onsubmit="AddQuickTask">
                             <input class="stil-input" id="quick-title" aria-label="Ny uppgift" placeholder="Ex. boka sotning" maxlength="100" autocomplete="off" required @bind="quickTitle" />
-                            <select class="stil-select" aria-label="Tillgång" value="@QuickAsset?.Id" @onchange="args => quickAssetId = Guid.Parse((string)args.Value!)">
-                                @foreach (var category in categories.Where(category => category.SubCategories.Count > 0))
-                                {
-                                    <optgroup label="@category.Name">
-                                        @foreach (var asset in category.SubCategories.OrderBy(asset => asset.Name, StringComparer.CurrentCultureIgnoreCase))
-                                        {
-                                            <option value="@asset.Id">@asset.Name</option>
-                                        }
-                                    </optgroup>
-                                }
+                            <select class="stil-select" aria-label="Kategori eller tillgång" value="@QuickTargetId" @onchange="args => quickTargetId = Guid.Parse((string)args.Value!)">
+                                @TargetOptions
                             </select>
                             <input class="stil-input" type="date" aria-label="Datum (valfritt)" title="Datum (valfritt)" @bind="quickDate" />
                             <StilButton Type="submit">Lägg till</StilButton>
@@ -175,7 +167,7 @@
                     @if (tasks.Count == 0)
                     {
                         <div class="empty-state">
-                            <p>@(HasAssets ? "Inget att göra just nu." : "Lägg till en kategori och en tillgång, till exempel en bil eller bostad, för att börja planera.")</p>
+                            <p>@(categories.Count > 0 ? "Inget att göra just nu." : "Lägg till en kategori, till exempel Familjen, Resor eller Bilar, för att börja planera.")</p>
                         </div>
                     }
                 </div>
@@ -246,6 +238,7 @@
                 <div class="section-heading details-heading">
                     <h1 id="details-heading">@selectedCategory.Name</h1>
                     <div class="details-actions">
+                        <button class="primary-button" type="button" @onclick="() => OpenAddTask(selectedCategory)">Ny uppgift</button>
                         <button class="secondary-button" type="button" @onclick="OpenAddSubCategory">Lägg till tillgång</button>
                         <button class="text-button" type="button" aria-label="Redigera information för kategorin @selectedCategory.Name" @onclick="() => OpenEditCategoryDetails(selectedCategory)">
                             Kategoriinfo
@@ -279,8 +272,12 @@
                             <label>
                                 Tillgång
                                 <select @bind="eventSubCategoryFilter">
-                                    <option value="">Alla tillgångar</option>
-                                    @foreach (var subCategory in selectedCategory.SubCategories.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                                    <option value="">Alla</option>
+                                    @if (selectedCategory.General is { LogEntries.Count: > 0 } general)
+                                    {
+                                        <option value="@general.Id">Utan tillgång</option>
+                                    }
+                                    @foreach (var subCategory in selectedCategory.Assets.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
                                     {
                                         <option value="@subCategory.Id">@subCategory.Name</option>
                                     }
@@ -315,10 +312,10 @@
                         }
                     </section>
                 }
-                @if (selectedCategory.SubCategories.Count == 0)
+                @if (selectedCategory.SubCategories.All(subCategory => subCategory.IsGeneral && subCategory.LogEntries.Count == 0))
                 {
                     <div class="detail-empty">
-                        <p>Inga tillgångar ännu. Lägg till till exempel en bil, bostad eller cykel.</p>
+                        <p>Inget här ännu. Lägg till en uppgift, eller en tillgång som en bil, bostad eller cykel.</p>
                     </div>
                 }
                 else
@@ -338,20 +335,23 @@
                             {
                                 <article class="subcategory-card">
                                     <div class="subcategory-row">
-                                        <span class="subcategory-icon"><Icon Name="folder" /></span>
+                                        <span class="subcategory-icon"><Icon Name="@(subCategory.IsGeneral ? selectedCategory.Icon : "folder")" /></span>
                                         <div class="subcategory-copy">
-                                            <h3>@subCategory.Name</h3>
-                                            <p>@GetAssetTypeLabel(subCategory.AssetType) · @(subCategory.LogEntries.Count == 0
+                                            <h3>@(subCategory.IsGeneral ? (selectedCategory.Assets.Any() ? "Utan tillgång" : "Uppgifter") : subCategory.Name)</h3>
+                                            <p>@(subCategory.IsGeneral ? "" : $"{GetAssetTypeLabel(subCategory.AssetType)} · ")@(subCategory.LogEntries.Count == 0
                                                 ? "Inga händelser"
                                                 : $"{subCategory.LogEntries.Count} {(subCategory.LogEntries.Count == 1 ? "händelse" : "händelser")}")</p>
                                         </div>
                                         <button class="text-button add-log-button" type="button" @onclick="() => OpenAddLogEntry(subCategory)">Ny händelse</button>
-                                        <button class="text-button row-action" type="button" aria-label="Redigera tillgång @subCategory.Name" @onclick="() => OpenEditSubCategory(subCategory)">
-                                            <Icon Name="pencil" />
-                                        </button>
-                                        <button class="text-button row-action delete-action" type="button" aria-label="Ta bort tillgång @subCategory.Name" @onclick="() => DeleteSubCategory(subCategory)">
-                                            <Icon Name="trash-2" />
-                                        </button>
+                                        @if (!subCategory.IsGeneral)
+                                        {
+                                            <button class="text-button row-action" type="button" aria-label="Redigera tillgång @subCategory.Name" @onclick="() => OpenEditSubCategory(subCategory)">
+                                                <Icon Name="pencil" />
+                                            </button>
+                                            <button class="text-button row-action delete-action" type="button" aria-label="Ta bort tillgång @subCategory.Name" @onclick="() => DeleteSubCategory(subCategory)">
+                                                <Icon Name="trash-2" />
+                                            </button>
+                                        }
                                     </div>
                                     @if (subCategory.Details.Any(detail => !string.IsNullOrWhiteSpace(detail.Value)))
                                     {
@@ -479,6 +479,9 @@
                     <label for="category-template">Förslag</label>
                     <select id="category-template" @bind="newCategory.Template" @bind:after="ApplyCategoryTemplate">
                         <option value="">Egen kategori</option>
+                        <option value="family">Familjen · tandläkare, födelsedagar, möten</option>
+                        <option value="health">Hälsa · kontroller, recept, träning</option>
+                        <option value="travel">Resor · bokningar, pass, packning</option>
                         <option value="car">Bilar · varje bil blir en tillgång</option>
                         <option value="home">Bostäder · varje bostad blir en tillgång</option>
                     </select>
@@ -490,6 +493,9 @@
 
                 <label for="category-icon">Välj en ikon</label>
                 <select id="category-icon" @bind="newCategory.Icon">
+                    <option value="users">Familj</option>
+                    <option value="heart">Hälsa</option>
+                    <option value="plane">Resa</option>
                     <option value="car-front">Bil</option>
                     <option value="house">Hus</option>
                     <option value="bike">Cykel</option>
@@ -645,7 +651,7 @@
     <div class="modal-backdrop" @onclick="CloseAddLogEntry" @onkeydown="HandleModalKeyDown">
         <section class="category-modal" role="dialog" aria-modal="true" aria-labelledby="log-modal-heading" @onclick:stopPropagation="true">
             <div class="modal-heading">
-                <h2 id="log-modal-heading">@(completingReminder is not null ? "Registrera utfört" : editingLogEntry is null ? "Ny händelse" : "Redigera händelse") · @targetSubCategory.Name</h2>
+                <h2 id="log-modal-heading">@(completingReminder is not null ? "Registrera utfört" : editingLogEntry is null ? "Ny händelse" : "Redigera händelse") · @(categories.FirstOrDefault(category => category.SubCategories.Contains(targetSubCategory)) is { } parent ? targetSubCategory.NameIn(parent) : targetSubCategory.Name)</h2>
                 <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseAddLogEntry">
                     <Icon Name="x" />
                 </button>
@@ -701,47 +707,45 @@
                 }
 
                 <label for="entry-title">Händelse</label>
-                <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="Ex. byta bromsskivor" maxlength="100" />
+                <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="@(targetSubCategory.IsGeneral ? "Ex. boka tandläkare" : "Ex. byta bromsskivor")" maxlength="100" />
                 <ValidationMessage For="@(() => newLogEntry.Title)" />
 
                 @if (editingLogEntry is not null)
                 {
-                    <label for="entry-destination-asset">Tillgång</label>
-                    <InputSelect id="entry-destination-asset" @bind-Value="newLogEntry.DestinationSubCategoryId">
-                        @foreach (var category in categories.Where(category => category.SubCategories.Count > 0))
-                        {
-                            <optgroup label="@category.Name">
-                                @foreach (var asset in category.SubCategories.OrderBy(asset => asset.Name, StringComparer.CurrentCultureIgnoreCase))
-                                {
-                                    <option value="@asset.Id">@asset.Name</option>
-                                }
-                            </optgroup>
-                        }
+                    <label for="entry-destination-asset">Kategori eller tillgång</label>
+                    <InputSelect id="entry-destination-asset" @bind-Value="newLogEntry.DestinationId">
+                        @TargetOptions
                     </InputSelect>
-                    <p class="field-help">Du kan flytta händelsen till en annan tillgång. Återkommande händelser flyttas tillsammans.</p>
+                    <p class="field-help">Du kan flytta händelsen till en annan kategori eller tillgång. Återkommande händelser flyttas tillsammans.</p>
                 }
 
                 <label for="entry-notes">Anteckningar</label>
                 <InputTextArea id="entry-notes" @bind-Value="newLogEntry.Notes" rows="3" />
 
-                <label for="entry-brand">Märke</label>
-                <InputText id="entry-brand" @bind-Value="newLogEntry.Brand" maxlength="80" />
+                @if (ShowAssetFields)
+                {
+                    <label for="entry-brand">Märke</label>
+                    <InputText id="entry-brand" @bind-Value="newLogEntry.Brand" maxlength="80" />
 
-                <label for="entry-model">Modell</label>
-                <InputText id="entry-model" @bind-Value="newLogEntry.Model" maxlength="80" />
+                    <label for="entry-model">Modell</label>
+                    <InputText id="entry-model" @bind-Value="newLogEntry.Model" maxlength="80" />
 
-                <label for="entry-specifications">Specifikationer</label>
-                <InputText id="entry-specifications" @bind-Value="newLogEntry.Specifications" maxlength="300" />
+                    <label for="entry-specifications">Specifikationer</label>
+                    <InputText id="entry-specifications" @bind-Value="newLogEntry.Specifications" maxlength="300" />
+                }
 
                 <div class="entry-extra-fields">
                     <div>
                         <label for="entry-cost">Kostnad (kr)</label>
                         <InputNumber id="entry-cost" @bind-Value="newLogEntry.Cost" />
                     </div>
-                    <div>
-                        <label for="entry-mileage">Miltal (km)</label>
-                        <InputNumber id="entry-mileage" @bind-Value="newLogEntry.Mileage" />
-                    </div>
+                    @if (ShowAssetFields)
+                    {
+                        <div>
+                            <label for="entry-mileage">Miltal (km)</label>
+                            <InputNumber id="entry-mileage" @bind-Value="newLogEntry.Mileage" />
+                        </div>
+                    }
                 </div>
 
                 <section class="instruction-editor" aria-label="Instruktioner">
@@ -823,7 +827,7 @@
     private const int MaxPhotoDataUrlLength = 512 * 1024;
     private const int MaxTotalPhotoDataUrlLength = 2 * 1024 * 1024;
     private static readonly HashSet<string> SupportedPhotoTypes = ["image/jpeg", "image/png", "image/webp"];
-    private static readonly HashSet<string> SupportedIcons = ["car-front", "house", "bike", "trees", "box"];
+    private static readonly HashSet<string> SupportedIcons = ["car-front", "house", "bike", "trees", "box", "users", "heart", "plane"];
     private List<Category> categories = [];
     private Category? selectedCategory;
     private Category? editingCategory;
@@ -858,7 +862,7 @@
     private string? photoError;
     private string? logEntryError;
     private string quickTitle = string.Empty;
-    private Guid quickAssetId;
+    private Guid? quickTargetId;
     private DateOnly? quickDate;
     private CompletedTask? completedTask;
     private bool scrollToTop;
@@ -936,7 +940,39 @@
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("kategori", category?.Id));
     }
 
-    private bool HasAssets => categories.Any(category => category.SubCategories.Count > 0);
+    /// <summary>
+    /// Where a task can belong: a category itself, or one of its assets. The category's id stands for its own tasks.
+    /// </summary>
+    private RenderFragment TargetOptions => @<text>
+        @foreach (var category in categories)
+        {
+            @if (category.Assets.Any())
+            {
+                <optgroup label="@category.Name">
+                    <option value="@category.Id">@category.Name (allmänt)</option>
+                    @foreach (var asset in category.Assets.OrderBy(asset => asset.Name, StringComparer.CurrentCultureIgnoreCase))
+                    {
+                        <option value="@asset.Id">@asset.Name</option>
+                    }
+                </optgroup>
+            }
+            else
+            {
+                <option value="@category.Id">@category.Name</option>
+            }
+        }
+    </text>;
+
+    private Category? FindTargetCategory(Guid? targetId) =>
+        categories.FirstOrDefault(category => category.Id == targetId || category.Assets.Any(asset => asset.Id == targetId));
+
+    private static SubCategory GetTarget(Category category, Guid? targetId) =>
+        category.Assets.FirstOrDefault(asset => asset.Id == targetId) ?? category.GetOrAddGeneral();
+
+    /// <summary>The fields for things, such as brand and mileage, are left out for tasks without an asset unless they hold something.</summary>
+    private bool ShowAssetFields =>
+        targetSubCategory is { IsGeneral: false } || newLogEntry.Mileage.HasValue ||
+        newLogEntry.Brand.Length > 0 || newLogEntry.Model.Length > 0 || newLogEntry.Specifications.Length > 0;
 
     private static string Capitalize(string text) => char.ToUpper(text[0], SwedishCulture) + text[1..];
 
@@ -952,32 +988,32 @@
             .ThenBy(task => task.Entry.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-    /// <summary>The asset picked for a new task, or the first one in the list until one is picked.</summary>
-    private SubCategory? QuickAsset =>
-        categories.SelectMany(category => category.SubCategories).FirstOrDefault(asset => asset.Id == quickAssetId)
-        ?? categories.FirstOrDefault(category => category.SubCategories.Count > 0)?.SubCategories
-            .OrderBy(asset => asset.Name, StringComparer.CurrentCultureIgnoreCase).First();
+    /// <summary>The category or asset picked for a new task, or the first category until one is picked.</summary>
+    private Guid? QuickTargetId =>
+        FindTargetCategory(quickTargetId) is null ? categories.FirstOrDefault()?.Id : quickTargetId;
 
     private async Task AddQuickTask()
     {
         var title = quickTitle.Trim();
-        if (title.Length == 0 || QuickAsset is not { } asset)
+        if (title.Length == 0 || FindTargetCategory(QuickTargetId) is not { } category)
         {
             return;
         }
 
+        var target = GetTarget(category, QuickTargetId);
+
         var entry = new LogEntry { Title = title, IsTask = true, FollowUpDate = quickDate, IsSampleData = false };
-        var originalSampleMarker = asset.IsSampleData;
-        asset.LogEntries.Add(entry);
-        asset.IsSampleData = false;
+        var originalSampleMarker = target.IsSampleData;
+        target.LogEntries.Add(entry);
+        target.IsSampleData = false;
         try
         {
             await LogService.SaveCategoriesAsync(categories);
         }
         catch (JSException)
         {
-            asset.LogEntries.Remove(entry);
-            asset.IsSampleData = originalSampleMarker;
+            target.LogEntries.Remove(entry);
+            target.IsSampleData = originalSampleMarker;
             SetBackupMessage("Uppgiften kunde inte sparas. Kontrollera lagringsutrymmet och försök igen.", true);
             return;
         }
@@ -1281,7 +1317,8 @@
 
     private List<SubCategory> GetOrderedSubCategories(IEnumerable<SubCategory> subCategories)
     {
-        var filtered = subCategories;
+        // The category's own tasks are only listed once there are any.
+        var filtered = subCategories.Where(subCategory => !subCategory.IsGeneral || subCategory.LogEntries.Count > 0);
         if (Guid.TryParse(eventSubCategoryFilter, out var selectedSubCategoryId))
         {
             filtered = filtered.Where(subCategory => subCategory.Id == selectedSubCategoryId);
@@ -1501,11 +1538,13 @@
 
     private string GetCategorySummary(Category category)
     {
-        var subCategoryCount = category.SubCategories.Count;
+        var assetCount = category.Assets.Count();
         var entryCount = category.SubCategories.Sum(subCategory => subCategory.LogEntries.Count);
-        var subCategoryLabel = subCategoryCount == 1 ? "tillgång" : "tillgångar";
+        var assetLabel = assetCount == 1 ? "tillgång" : "tillgångar";
         var entryLabel = entryCount == 1 ? "händelse" : "händelser";
-        return $"{subCategoryCount} {subCategoryLabel} · {entryCount} {entryLabel}";
+        return assetCount == 0
+            ? $"{entryCount} {entryLabel}"
+            : $"{assetCount} {assetLabel} · {entryCount} {entryLabel}";
     }
 
     private string GetEntryDetails(LogEntry entry)
@@ -1586,7 +1625,7 @@
                         ContainsSearchText(entry.Specifications, query) ||
                         entry.Instructions.Any(instruction => ContainsSearchText(instruction.Text, query)) ||
                         ContainsSearchText(category.Name, query) ||
-                        ContainsSearchText(subCategory.Name, query))
+                        ContainsSearchText(subCategory.NameIn(category), query))
                     .Select(entry => new SearchResult(category, subCategory, entry))))
             .OrderByDescending(result => result.Entry.Date)
             .ToList();
@@ -1649,6 +1688,9 @@
     {
         var suggestedName = newCategory.Template switch
         {
+            "family" => "Familjen",
+            "health" => "Hälsa",
+            "travel" => "Resor",
             "car" => "Bilar",
             "home" => "Bostäder",
             _ => string.Empty
@@ -1660,6 +1702,9 @@
         newCategory.SuggestedName = suggestedName;
         newCategory.Icon = newCategory.Template switch
         {
+            "family" => "users",
+            "health" => "heart",
+            "travel" => "plane",
             "car" => "car-front",
             "home" => "house",
             _ => "box"
@@ -1668,6 +1713,9 @@
 
     private string GetCategoryPlaceholder() => newCategory.Template switch
     {
+        "family" => "Familjen",
+        "health" => "Hälsa",
+        "travel" => "Resor",
         "car" => "Bilar",
         "home" => "Bostäder",
         _ => "Ex. sommarhuset"
@@ -1711,7 +1759,7 @@
             return;
         }
 
-        var subCategoryCount = category.SubCategories.Count;
+        var subCategoryCount = category.Assets.Count();
         var logEntryCount = category.SubCategories.Sum(subCategory => subCategory.LogEntries.Count);
         var detailCount = category.Details.Count +
             category.SubCategories.Sum(subCategory => subCategory.Details.Count);
@@ -1841,6 +1889,12 @@
         CloseAddSubCategory();
     }
 
+    private void OpenAddTask(Category category)
+    {
+        OpenAddLogEntry(category.GetOrAddGeneral());
+        newLogEntry.IsTask = true;
+    }
+
     private void OpenAddLogEntry(SubCategory subCategory)
     {
         targetSubCategory = subCategory;
@@ -1895,7 +1949,9 @@
         completingReminder = null;
         newLogEntry = new NewLogEntryInput
         {
-            DestinationSubCategoryId = subCategory.Id,
+            DestinationId = subCategory.IsGeneral
+                ? categories.First(category => category.SubCategories.Contains(subCategory)).Id
+                : subCategory.Id,
             Date = entry.Date,
             IsTask = entry.IsTask,
             IsCompleted = entry.IsCompleted,
@@ -2069,15 +2125,13 @@
         var destinationSubCategory = targetSubCategory;
         if (editingLogEntry is not null)
         {
-            destinationCategory = categories.FirstOrDefault(category =>
-                category.SubCategories.Any(subCategory => subCategory.Id == newLogEntry.DestinationSubCategoryId));
-            destinationSubCategory = destinationCategory?.SubCategories.FirstOrDefault(subCategory =>
-                subCategory.Id == newLogEntry.DestinationSubCategoryId);
-            if (destinationCategory is null || destinationSubCategory is null)
+            destinationCategory = FindTargetCategory(newLogEntry.DestinationId);
+            if (destinationCategory is null)
             {
-                logEntryError = "Välj en tillgång som finns kvar och försök igen.";
+                logEntryError = "Välj en kategori eller tillgång som finns kvar och försök igen.";
                 return;
             }
+            destinationSubCategory = GetTarget(destinationCategory, newLogEntry.DestinationId);
         }
 
         var hasFollowUpDate = newLogEntry.IsTask && newLogEntry.HasFollowUpDate;
@@ -2457,7 +2511,7 @@
                         entry.IsTask && !entry.IsCompleted && entry.FollowUpDate.HasValue))
                     {
                         var dueDate = entry.FollowUpDate!.Value;
-                        var summary = $"{category.Name} · {subCategory.Name}: {entry.Title}";
+                        var summary = $"{subCategory.PathIn(category)}: {entry.Title}";
                         var descriptionParts = new List<string>();
                         if (!string.IsNullOrWhiteSpace(entry.Notes))
                         {
@@ -2582,8 +2636,8 @@
                                 .Where(detail => !string.IsNullOrWhiteSpace(detail.Label) && !string.IsNullOrWhiteSpace(detail.Value))
                                 .Select(detail => $"{detail.Label}: {detail.Value}")),
                             protectSpreadsheetFormula: true),
-                        EscapeCsvField(subCategory.Name, protectSpreadsheetFormula: true),
-                        EscapeCsvField(GetAssetTypeLabel(subCategory.AssetType)),
+                        EscapeCsvField(subCategory.IsGeneral ? null : subCategory.Name, protectSpreadsheetFormula: true),
+                        EscapeCsvField(subCategory.IsGeneral ? null : GetAssetTypeLabel(subCategory.AssetType)),
                         EscapeCsvField(
                             string.Join(" | ", subCategory.Details
                                 .Where(detail => !string.IsNullOrWhiteSpace(detail.Value))
@@ -2726,6 +2780,11 @@
                 throw new InvalidDataException($"Kategorin ”{category.Name}” saknar underkategorier.");
             }
 
+            if (category.SubCategories.Count(subCategory => subCategory is { IsGeneral: true }) > 1)
+            {
+                throw new InvalidDataException($"Kategorin ”{category.Name}” innehåller ogiltiga uppgifter.");
+            }
+
             subCategoryCount += category.SubCategories.Count;
             foreach (var subCategory in category.SubCategories)
             {
@@ -2863,7 +2922,7 @@
                 }
             }
             category.SubCategories.RemoveAll(subCategory =>
-                subCategory.IsSampleData == true && subCategory.LogEntries.Count == 0);
+                (subCategory.IsSampleData == true || subCategory.IsGeneral) && subCategory.LogEntries.Count == 0);
             if (category.IsSampleData && category.SubCategories.Any(subCategory => subCategory.IsSampleData != true))
             {
                 category.IsSampleData = false;
@@ -2950,7 +3009,8 @@
 
     private sealed class NewLogEntryInput
     {
-        public Guid DestinationSubCategoryId { get; set; }
+        /// <summary>An asset, or a category for its own tasks.</summary>
+        public Guid DestinationId { get; set; }
 
         public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 

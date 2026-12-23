@@ -19,7 +19,7 @@
             <ul>
                 @foreach (var item in onDate)
                 {
-                    <li>@item.Task.Entry.Title <span>@item.Task.SubCategory.Name</span></li>
+                    <li>@item.Task.Entry.Title <span>@item.Task.SubCategory.NameIn(item.Task.Category)</span></li>
                 }
             </ul>
         }

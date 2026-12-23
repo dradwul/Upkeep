@@ -91,7 +91,7 @@
     {
         get
         {
-            var parts = new List<string> { Item.Category.Name, Item.SubCategory.Name };
+            var parts = new List<string> { Item.SubCategory.PathIn(Item.Category) };
             if (Entry.RepeatIntervalValue.HasValue)
             {
                 parts.Add(RepeatInterval.Label(Entry).ToLower(SwedishCulture));

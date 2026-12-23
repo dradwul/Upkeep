@@ -122,6 +122,30 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
                     ]
                 }
             ]
+        },
+        new Category
+        {
+            Name = "Familjen",
+            Icon = "users",
+            IsSampleData = true,
+            SubCategories =
+            [
+                new SubCategory
+                {
+                    Name = "Allmänt",
+                    IsGeneral = true,
+                    IsSampleData = true,
+                    LogEntries =
+                    [
+                        new LogEntry
+                        {
+                            Title = "Boka tandläkare",
+                            IsTask = true,
+                            IsSampleData = true
+                        }
+                    ]
+                }
+            ]
         }
     ];
 

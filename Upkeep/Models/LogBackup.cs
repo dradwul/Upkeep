@@ -2,7 +2,7 @@ namespace Upkeep.Models;
 
 public sealed class LogBackup
 {
-    public const int CurrentFormatVersion = 3;
+    public const int CurrentFormatVersion = 4;
 
     public int FormatVersion { get; set; } = CurrentFormatVersion;
 
