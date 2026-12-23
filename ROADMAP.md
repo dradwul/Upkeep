@@ -48,6 +48,8 @@ and mark individual steps complete without confusing the task with its history.
   appointment or a trip.
 - [x] Leave out brand, model, specifications, and mileage for those tasks.
 - [x] Keep existing data and older backups working.
+- [x] Keep track of debts both ways, with priority, reminder, and a confirmation
+  when they are paid back.
 
 ## Phase 3: Make recurrence dates practical
 

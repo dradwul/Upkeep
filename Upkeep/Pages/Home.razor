@@ -28,7 +28,7 @@
                         <StilDropdownItem OnClick="ExportCsv"><Icon Name="file-spreadsheet" /> Exportera CSV</StilDropdownItem>
                     }
                     <StilDropdownItem OnClick="ChooseBackupFile"><Icon Name="upload" /> Återställ backup</StilDropdownItem>
-                    @if (HasScheduledEntries)
+                    @if (HasScheduledEntries || HasDebtReminders)
                     {
                         <StilDropdownItem OnClick="ExportCalendar"><Icon Name="calendar-days" /> Ladda ner kalenderfil</StilDropdownItem>
                         <p class="menu-help">Importera i kalenderappen. Exportera igen när schemat ändras.</p>
@@ -67,12 +67,13 @@
             var overdue = tasks.Where(task => task.Entry.FollowUpDate < today).ToList();
             var upcoming = tasks.Where(task => task.Entry.FollowUpDate >= today && task.Entry.FollowUpDate <= today.AddDays(30)).ToList();
             var undated = tasks.Where(task => task.Entry.FollowUpDate is null).ToList();
+            var dueDebts = GetDueDebts(today);
             var later = tasks.Where(task => task.Entry.FollowUpDate > today.AddDays(30)).ToList();
 
             <div class="overview-top">
                 <div>
                     <h1>@Capitalize(today.ToString("dddd d MMMM", SwedishCulture))</h1>
-                    <p>@(overdue.Count == 0 ? "Inget försenat" : overdue.Count == 1 ? "1 försenad" : $"{overdue.Count} försenade"), @upcoming.Count inom 30 dagar, @undated.Count utan datum.</p>
+                    <p>@(overdue.Count == 0 ? "Inget försenat" : overdue.Count == 1 ? "1 försenad" : $"{overdue.Count} försenade"), @upcoming.Count inom 30 dagar, @undated.Count utan datum.@(dueDebts.Count == 0 ? "" : dueDebts.Count == 1 ? " 1 skuld att påminna om." : $" {dueDebts.Count} skulder att påminna om.")</p>
                 </div>
                 @if (categories.Count > 0)
                 {
@@ -153,6 +154,7 @@
                         </form>
                     }
 
+                    @DebtGroup("Dags att reglera", dueDebts, today)
                     @TaskGroup("Försenat", overdue, today)
                     @TaskGroup("Närmaste 30 dagarna", upcoming, today)
                     @TaskGroup("Utan datum", undated, today)
@@ -170,6 +172,44 @@
                             <p>@(categories.Count > 0 ? "Inget att göra just nu." : "Lägg till en kategori, till exempel Familjen, Resor eller Bilar, för att börja planera.")</p>
                         </div>
                     }
+
+                    <section class="debts" aria-labelledby="debts-heading">
+                        <div class="debts-heading">
+                            <h2 id="debts-heading">Skulder</h2>
+                            <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="OpenAddDebt"><Icon Name="plus" /> Ny skuld</StilButton>
+                        </div>
+                        @if (debts.All(debt => debt.IsPaid))
+                        {
+                            <p class="debts-empty">Inga skulder just nu.</p>
+                        }
+                        else
+                        {
+                            <dl class="debt-totals">
+                                <div><dt>Jag är skyldig</dt><dd>@DebtText.Amount(GetOpenDebtTotal(DebtDirection.IOwe))</dd></div>
+                                <div><dt>Jag ska få</dt><dd>@DebtText.Amount(GetOpenDebtTotal(DebtDirection.OwedToMe))</dd></div>
+                            </dl>
+                        }
+                        @DebtGroup("Jag är skyldig", GetWaitingDebts(today, DebtDirection.IOwe), today)
+                        @DebtGroup("Skyldiga mig", GetWaitingDebts(today, DebtDirection.OwedToMe), today)
+                        @if (GetPaidDebts() is { Count: > 0 } paidDebts)
+                        {
+                            <StilAccordion class="task-group">
+                                <StilAccordionItem Title="@($"Betalda, {paidDebts.Count}")">
+                                    <StilList>
+                                        @foreach (var debt in paidDebts)
+                                        {
+                                            <StilListItem @key="debt.Id" Title="@DebtText.Title(debt)" Description="@($"{(debt.Note.Length > 0 ? debt.Note + " · " : "")}betald {DebtText.Date(debt.PaidDate!.Value, today)}")">
+                                                <End>
+                                                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => ReopenDebt(debt)">Inte betald</StilButton>
+                                                    <StilButton Size="StilSize.Small" IconOnly="true" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" aria-label="@($"Ta bort: {DebtText.Title(debt)}")" OnClick="() => DeleteDebt(debt)"><Icon Name="trash-2" /></StilButton>
+                                                </End>
+                                            </StilListItem>
+                                        }
+                                    </StilList>
+                                </StilAccordionItem>
+                            </StilAccordion>
+                        }
+                    </section>
                 </div>
 
                 <aside class="stil-col-12 stil-col-md-4 stil-stack">
@@ -873,6 +913,7 @@
     protected override async Task OnInitializedAsync()
     {
         categories = (await LogService.GetCategoriesAsync()).ToList();
+        debts = await LogService.GetDebtsAsync();
         if (MigrateLegacyRepeatIntervals(categories))
         {
             try
@@ -897,6 +938,22 @@
             <section class="task-group">
                 <h2>@title <small>@tasks.Count</small></h2>
                 @TaskList(tasks, today)
+            </section>
+        }
+    </text>;
+
+    private RenderFragment DebtGroup(string title, List<Debt> items, DateOnly today) => @<text>
+        @if (items.Count > 0)
+        {
+            <section class="task-group">
+                <h2>@title <small>@items.Count</small></h2>
+                <StilList>
+                    @foreach (var debt in items)
+                    {
+                        <DebtRow @key="debt.Id" Debt="debt" Today="today"
+                                 OnPay="PayDebt" OnEdit="item => OpenDebtForm(item)" OnPostpone="PostponeDebt" OnDelete="DeleteDebt" />
+                    }
+                </StilList>
             </section>
         }
     </text>;
@@ -1189,6 +1246,8 @@
         .SelectMany(category => category.SubCategories)
         .SelectMany(subCategory => subCategory.LogEntries)
         .Any(entry => entry.IsTask && !entry.IsCompleted && entry.FollowUpDate.HasValue);
+
+    private bool HasDebtReminders => debts.Any(debt => !debt.IsPaid && debt.ReminderDate.HasValue);
 
     private static bool MigrateLegacyRepeatIntervals(IEnumerable<Category> sourceCategories)
     {
@@ -2459,7 +2518,7 @@
         SetBackupMessage(null);
         try
         {
-            var backup = new LogBackup { Categories = categories };
+            var backup = new LogBackup { Categories = categories, Debts = debts };
             var json = JsonSerializer.Serialize(backup, BackupJsonOptions);
             var filename = $"upkeep-backup-{DateTime.Now:yyyy-MM-dd}.json";
             await JS.InvokeVoidAsync("upkeep.downloadFile", filename, json);
@@ -2547,6 +2606,28 @@
                         ]);
                     }
                 }
+            }
+
+            foreach (var debt in debts.Where(debt => !debt.IsPaid && debt.ReminderDate.HasValue))
+            {
+                var reminderDate = debt.ReminderDate!.Value;
+                var summary = EscapeCalendarText(DebtText.Title(debt));
+                calendarLines.AddRange(
+                [
+                    "BEGIN:VEVENT",
+                    $"UID:{debt.Id:N}@upkeep.local",
+                    $"DTSTAMP:{stamp}",
+                    $"DTSTART;VALUE=DATE:{reminderDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
+                    $"DTEND;VALUE=DATE:{reminderDate.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
+                    $"SUMMARY:{summary}",
+                    $"DESCRIPTION:{EscapeCalendarText(debt.Note)}",
+                    "BEGIN:VALARM",
+                    "ACTION:DISPLAY",
+                    "TRIGGER:PT0M",
+                    $"DESCRIPTION:{summary}",
+                    "END:VALARM",
+                    "END:VEVENT"
+                ]);
             }
 
             calendarLines.Add("END:VCALENDAR");
@@ -2694,7 +2775,9 @@
 
             var confirmed = await JS.InvokeAsync<bool>(
                 "confirm",
-                "Återställa säkerhetskopian? Nuvarande kategorier och händelser ersätts helt.");
+                backup.Debts is null
+                    ? "Återställa säkerhetskopian? Nuvarande kategorier och händelser ersätts helt. Skulderna ligger kvar, eftersom kopian inte har några."
+                    : "Återställa säkerhetskopian? Nuvarande kategorier, händelser och skulder ersätts helt.");
             if (!confirmed)
             {
                 SetBackupMessage("Återställningen avbröts.");
@@ -2702,6 +2785,13 @@
             }
 
             await LogService.SaveCategoriesAsync(backup!.Categories);
+            if (backup.Debts is not null && !await SaveDebts(backup.Debts))
+            {
+                // Both or neither: the restored categories take no more room than the ones they replaced if they are put back.
+                await LogService.SaveCategoriesAsync(categories);
+                SetBackupMessage("Säkerhetskopian fick inte plats och återställdes inte.", true);
+                return;
+            }
             categories = backup.Categories;
             selectedCostYear = GetMostRecentCostYear(categories);
             completedTask = null;
@@ -2738,6 +2828,7 @@
         {
             throw new InvalidDataException("Säkerhetskopian har ett format som inte stöds.");
         }
+        ValidateDebts(backup.Debts);
         var isLegacyFormat = backup.FormatVersion == 1;
         if (backup.Categories is null || backup.Categories.Count > 200)
         {

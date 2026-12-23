@@ -9,4 +9,7 @@ public sealed class LogBackup
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 
     public List<Category> Categories { get; set; } = [];
+
+    /// <summary>Null in backups from before debts existed. Restoring one of those keeps the current debts.</summary>
+    public List<Debt>? Debts { get; set; }
 }

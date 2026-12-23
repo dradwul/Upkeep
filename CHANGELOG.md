@@ -24,6 +24,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Keep track of debts, both what you owe and what others owe you, with priority, a reminder on the overview and in the calendar file, and a question before a debt is marked as paid.
 - Plan tasks without an asset, directly in a category, for example family, health, or travel. Backups use format version 4; older backups can still be restored.
 - Suggest the categories Familjen, Hälsa, and Resor, with their own icons.
 - Add a task directly from the overview, with an asset and an optional date.

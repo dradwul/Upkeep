@@ -1,0 +1,82 @@
+@using System.Globalization
+
+@* One open debt: tick it when it is paid back, or open it to edit, postpone or delete it. *@
+<StilListItem class="task-row">
+    <Start>
+        @* A new key gives a fresh, unticked box when the question is answered with no. *@
+        <input @key="attempts" class="stil-check-input" type="checkbox" aria-label="Betald: @DebtText.Title(Debt)" @onchange="Pay" />
+    </Start>
+    <ChildContent>
+        <button class="task-toggle" type="button" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"debt-{Debt.Id}")" @onclick="() => isOpen = !isOpen">
+            <span class="stil-list-item-title">@DebtText.Title(Debt)</span>
+            <span class="stil-list-item-description">@Summary</span>
+        </button>
+        <div class="task-panel" id="@($"debt-{Debt.Id}")" hidden="@(!isOpen)">
+            @if (isOpen)
+            {
+                <div class="stil-cluster stil-gap-2">
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="() => OnEdit.InvokeAsync(Debt)">Ändra</StilButton>
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnPostpone.InvokeAsync(Debt)">Påminn om en vecka</StilButton>
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Danger" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnDelete.InvokeAsync(Debt)">Ta bort</StilButton>
+                </div>
+            }
+        </div>
+    </ChildContent>
+    <End>
+        @if (Debt.Priority == DebtPriority.High)
+        {
+            <StilBadge Subtle="true" Variant="StilVariant.Danger">Hög prio</StilBadge>
+        }
+        else if (Debt.Priority == DebtPriority.Low)
+        {
+            <StilBadge Subtle="true" Variant="StilVariant.Secondary">Låg prio</StilBadge>
+        }
+    </End>
+</StilListItem>
+
+@code {
+    private bool isOpen;
+    private int attempts;
+
+    [Parameter, EditorRequired]
+    public Debt Debt { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<Debt> OnPay { get; set; }
+
+    [Parameter]
+    public EventCallback<Debt> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<Debt> OnPostpone { get; set; }
+
+    [Parameter]
+    public EventCallback<Debt> OnDelete { get; set; }
+
+    private string Summary
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Debt.Note.Length > 0)
+            {
+                parts.Add(Debt.Note);
+            }
+            parts.Add($"sedan {DebtText.Date(Debt.CreatedDate, Today)}");
+            if (Debt.ReminderDate is { } reminder && reminder > Today)
+            {
+                parts.Add($"påminnelse {DebtText.Date(reminder, Today)}");
+            }
+            return string.Join(" · ", parts);
+        }
+    }
+
+    private async Task Pay()
+    {
+        await OnPay.InvokeAsync(Debt);
+        attempts++;
+    }
+}

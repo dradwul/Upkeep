@@ -1,0 +1,113 @@
+@using System.ComponentModel.DataAnnotations
+
+@* The form for a new or changed debt, shown in a dialog. *@
+<EditForm Model="input" OnValidSubmit="Submit" class="stil-form">
+    <DataAnnotationsValidator />
+    <StilRadioGroup TValue="DebtDirection" Label="Vem är skyldig?" @bind-Value="input.Direction" Inline="true"
+                    ItemText="@(direction => direction == DebtDirection.IOwe ? "Jag är skyldig någon" : "Någon är skyldig mig")" />
+    <StilTextBox Label="Person" @bind-Value="input.Person" Placeholder="Ex. Anna" maxlength="60" list="debt-people" autocomplete="off" />
+    <datalist id="debt-people">
+        @foreach (var person in People)
+        {
+            <option value="@person"></option>
+        }
+    </datalist>
+    <div class="stil-field">
+        <label class="stil-label" for="debt-amount">Belopp (kr)</label>
+        <InputNumber id="debt-amount" class="stil-input" @bind-Value="input.Amount" min="0" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv beloppet med siffror." />
+        <ValidationMessage For="@(() => input.Amount)" class="stil-field-error" />
+    </div>
+    <StilTextBox Label="Vad gäller det? (valfritt)" @bind-Value="input.Note" Placeholder="Ex. biljetter" maxlength="200" />
+    <div class="debt-form-row">
+        <StilSelect TValue="DebtPriority" Label="Prio" @bind-Value="input.Priority" Items="Priorities"
+                    ItemText="@(priority => priority switch { DebtPriority.High => "Hög", DebtPriority.Low => "Låg", _ => "Normal" })" />
+        <div class="stil-field">
+            <label class="stil-label" for="debt-reminder">Påminn mig (valfritt)</label>
+            <InputDate id="debt-reminder" class="stil-input" @bind-Value="input.ReminderDate" ParsingErrorMessage="Ange ett giltigt datum." />
+            <ValidationMessage For="@(() => input.ReminderDate)" class="stil-field-error" />
+        </div>
+    </div>
+    <p class="field-help">Från det datumet ligger skulden överst i översikten tills den är betald.</p>
+    @if (saveFailed)
+    {
+        <StilAlert Variant="StilVariant.Danger">Skulden kunde inte sparas. Kontrollera lagringsutrymmet och försök igen.</StilAlert>
+    }
+    <div class="modal-actions">
+        <StilButton Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => Dialog.Close()">Avbryt</StilButton>
+        <StilButton Type="submit">Spara</StilButton>
+    </div>
+</EditForm>
+
+@code {
+    private static readonly DebtPriority[] Priorities = [DebtPriority.High, DebtPriority.Normal, DebtPriority.Low];
+    private readonly Input input = new();
+    private bool saveFailed;
+
+    [CascadingParameter]
+    private StilDialogReference Dialog { get; set; } = null!;
+
+    /// <summary>The debt to change, or null for a new one.</summary>
+    [Parameter]
+    public Debt? Debt { get; set; }
+
+    /// <summary>Names used before, as suggestions.</summary>
+    [Parameter]
+    public IReadOnlyList<string> People { get; set; } = [];
+
+    /// <summary>Saves the debt and returns false if there was no room for it.</summary>
+    [Parameter, EditorRequired]
+    public Func<Debt, Task<bool>> Save { get; set; } = null!;
+
+    protected override void OnInitialized()
+    {
+        if (Debt is not null)
+        {
+            input.Direction = Debt.Direction;
+            input.Person = Debt.Person;
+            input.Amount = Debt.Amount;
+            input.Note = Debt.Note;
+            input.Priority = Debt.Priority;
+            input.ReminderDate = Debt.ReminderDate;
+        }
+    }
+
+    private async Task Submit()
+    {
+        var debt = new Debt
+        {
+            Id = Debt?.Id ?? Guid.NewGuid(),
+            CreatedDate = Debt?.CreatedDate ?? DateOnly.FromDateTime(DateTime.Today),
+            Direction = input.Direction,
+            Person = input.Person!.Trim(),
+            Amount = input.Amount!.Value,
+            Note = input.Note?.Trim() ?? string.Empty,
+            Priority = input.Priority,
+            ReminderDate = input.ReminderDate
+        };
+        saveFailed = !await Save(debt);
+        if (!saveFailed)
+        {
+            Dialog.Close();
+        }
+    }
+
+    private sealed class Input
+    {
+        public DebtDirection Direction { get; set; }
+
+        [Required(ErrorMessage = "Skriv vem det gäller.")]
+        [StringLength(60, ErrorMessage = "Namnet får vara högst 60 tecken.")]
+        public string? Person { get; set; }
+
+        [Required(ErrorMessage = "Skriv ett belopp.")]
+        [Range(0.01, 100000000, ErrorMessage = "Skriv ett belopp över 0 kr.")]
+        public decimal? Amount { get; set; }
+
+        [StringLength(200, ErrorMessage = "Texten får vara högst 200 tecken.")]
+        public string? Note { get; set; }
+
+        public DebtPriority Priority { get; set; } = DebtPriority.Normal;
+
+        public DateOnly? ReminderDate { get; set; }
+    }
+}

@@ -7,6 +7,7 @@ namespace Upkeep.Services;
 public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
 {
     private const string StorageKey = "upkeep-data";
+    private const string DebtsStorageKey = "upkeep-debts";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<IReadOnlyList<Category>> GetCategoriesAsync()
@@ -33,6 +34,21 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
     {
         var serializedData = JsonSerializer.Serialize(categories, JsonOptions);
         await jsRuntime.InvokeVoidAsync("localStorage.setItem", StorageKey, serializedData);
+    }
+
+    public async Task<List<Debt>> GetDebtsAsync()
+    {
+        var storedData = await jsRuntime.InvokeAsync<string?>("localStorage.getItem", DebtsStorageKey);
+        return storedData is null
+            ? []
+            : JsonSerializer.Deserialize<List<Debt>>(storedData, JsonOptions)
+                ?? throw new InvalidDataException("Upkeep debts in local storage could not be read.");
+    }
+
+    public async Task SaveDebtsAsync(IEnumerable<Debt> debts)
+    {
+        var serializedData = JsonSerializer.Serialize(debts, JsonOptions);
+        await jsRuntime.InvokeVoidAsync("localStorage.setItem", DebtsStorageKey, serializedData);
     }
 
     private static List<Category> CreateSampleData() =>
