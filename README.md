@@ -1,12 +1,12 @@
 # Upkeep
 
-A Swedish-first personal maintenance and asset logbook built as a Blazor WebAssembly PWA.
+A Swedish-first personal maintenance and asset logbook built as a Blazor WebAssembly PWA with the [Stil](https://github.com/dradwul/Stil) component library.
 
 ## Project structure
 
 ```text
 Upkeep/
-  Components/   Shared UI components, such as inline icons
+  Components/   Task rows, the small calendar, and inline icons
   Models/       Category, asset types/details, SubCategory, LogEntry, LogInstruction, and recurrence models
   Pages/        Dashboard and routed pages
   Services/     ILogService and browser local-storage implementation
@@ -18,7 +18,7 @@ The dashboard seeds Swedish car and home examples on first launch. A top-level c
 
 Entries can be recorded as completed maintenance or explicitly marked as open tasks. Tasks may have no due date; they stay visible as not done until completed. A scheduled task remains overdue until someone completes it. Completing a recurring task records its completion date and creates the next open occurrence without discarding the previous one. New JSON backups use format version 3 to include asset types and optional asset details; version 1 and 2 backups are supported and migrated on restore.
 
-Tasks and maintenance entries can include a follow-up date, a repeat interval in days, months, or years (months are the default unit), a step-by-step checklist, and up to three photo attachments. Repeat intervals use whole days/months; year intervals can be set in quarter-year steps when they resolve to a whole number of months, so 1.5 years corresponds to 18 months for scheduling. Older month-based entries and local data are migrated automatically. Photos are resized in the browser, stored with the entry, and included in JSON backups; photo data is capped at 2 MB in total to preserve local storage space. Open tasks without a date and items due within 30 days appear in the dashboard's **Att göra** list. From a task, you can open its category or register it as completed. Events can be filtered by asset, date range, photos, and instructions, and sorted by date or attachment type.
+Tasks and maintenance entries can include a follow-up date, a repeat interval in days, months, or years (months are the default unit), a step-by-step checklist, and up to three photo attachments. Repeat intervals use whole days/months; year intervals can be set in quarter-year steps when they resolve to a whole number of months, so 1.5 years corresponds to 18 months for scheduling. Older month-based entries and local data are migrated automatically. Photos are resized in the browser, stored with the entry, and included in JSON backups; photo data is capped at 2 MB in total to preserve local storage space. The overview groups open tasks into overdue, the next 30 days, without a date, and further ahead, next to a small month that marks the days with something to do. Add a task directly from the overview by writing what to do and picking an asset and, if you want, a date. Tick a task to mark it as done today; a message shows the next date of a recurring task and lets you undo. Open a task to see its notes and steps, edit it, or use **Registrera utfört** to record cost, mileage, and photos. Events can be filtered by asset, date range, photos, and instructions, and sorted by date or attachment type.
 
 Use **Verktyg** > **Ladda ner kalenderfil** to export scheduled follow-ups as a timestamped `.ics` file, including daily, monthly, or yearly recurrence rules and a calendar alarm. Import the file into your phone's calendar app to receive its notifications. This is a one-time export, not a live calendar sync: export and import the file again when you change schedules. Reminder delivery depends on the calendar app's import and notification settings. Backup, CSV, restore, and sample-data actions are also grouped under **Verktyg**.
 
@@ -29,7 +29,7 @@ family-sharing work. Push notifications remain a later phase because reliable
 delivery requires a backend; the current static app and local browser storage
 cannot notify while the app is closed.
 
-The dashboard search finds categories by name or by their profile detail labels and values, including categories without log entries. It also searches log entry titles, notes, brands, models, specifications, and category or subcategory names. Selecting a result opens its category.
+The dashboard search finds categories by name or by their profile detail labels and values, including categories without log entries. It also searches log entry titles, notes, brands, models, specifications, and category or subcategory names. Selecting a result opens its category. A category has its own address, so the back button returns to the overview.
 
 When costs have been recorded, the dashboard shows annual totals by category. The year selector includes years with recorded costs and the current year.
 

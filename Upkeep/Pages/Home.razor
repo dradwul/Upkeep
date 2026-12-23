@@ -4,8 +4,9 @@
 @using System.Text.Json
 @inject ILogService LogService
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 
-<PageTitle>Översikt · Upkeep</PageTitle>
+<PageTitle>@(selectedCategory?.Name ?? "Översikt") · Upkeep</PageTitle>
 
 <div class="dashboard">
     <header class="dashboard-header">
@@ -17,257 +18,244 @@
                 </svg>
             </span><span class="brand-keep">keep</span>
         </a>
-        <button class="theme-toggle" type="button" @onclick="ToggleTheme" aria-label="Växla färgtema">
-            <Icon Name="@(isDarkMode ? "sun" : "moon")" />
-        </button>
+        <div class="stil-cluster stil-gap-2">
+            <StilDropdown Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" AlignEnd="true">
+                <Toggle><Icon Name="ellipsis" /> Verktyg</Toggle>
+                <ChildContent>
+                    <StilDropdownItem OnClick="ExportBackup"><Icon Name="download" /> Exportera backup</StilDropdownItem>
+                    @if (HasLogEntries)
+                    {
+                        <StilDropdownItem OnClick="ExportCsv"><Icon Name="file-spreadsheet" /> Exportera CSV</StilDropdownItem>
+                    }
+                    <StilDropdownItem OnClick="ChooseBackupFile"><Icon Name="upload" /> Återställ backup</StilDropdownItem>
+                    @if (HasScheduledEntries)
+                    {
+                        <StilDropdownItem OnClick="ExportCalendar"><Icon Name="calendar-days" /> Ladda ner kalenderfil</StilDropdownItem>
+                        <p class="menu-help">Importera i kalenderappen. Exportera igen när schemat ändras.</p>
+                    }
+                    @if (HasSampleData)
+                    {
+                        <StilDropdownDivider />
+                        <StilDropdownItem OnClick="ClearSampleData"><Icon Name="trash-2" /> Rensa exempeldata</StilDropdownItem>
+                    }
+                </ChildContent>
+            </StilDropdown>
+            <InputFile id="backup-file" class="visually-hidden" tabindex="-1" aria-hidden="true" OnChange="ImportBackup" accept=".json,application/json" />
+            <StilButton IconOnly="true" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="ToggleTheme" aria-label="Växla färgtema">
+                <Icon Name="@(isDarkMode ? "sun" : "moon")" />
+            </StilButton>
+        </div>
     </header>
 
     <main class="dashboard-main">
-        <section class="welcome-section">
-            <h1>Översikt</h1>
-            <button class="primary-button add-category-button" type="button" @onclick="OpenAddCategory">
-                <Icon Name="plus" />
-                <span>Ny kategori</span>
-            </button>
-        </section>
-
-        @if (categories.Count > 0)
+        @if (!string.IsNullOrEmpty(backupMessage))
         {
-            <section class="log-search" aria-label="Sök i kategorier och loggbok">
-                <div class="search-box">
-                    <Icon Name="search" />
-                    <label class="visually-hidden" for="log-search-input">Sök i kategorier och loggbok</label>
-                    <input id="log-search-input"
-                           type="search"
-                           @bind="searchQuery"
-                           @bind:event="oninput"
-                           placeholder="Sök i kategorier, uppgifter och händelser"
-                           autocomplete="off" />
-                    @if (!string.IsNullOrWhiteSpace(searchQuery))
-                    {
-                        <button class="search-clear" type="button" aria-label="Rensa sökning" @onclick="() => searchQuery = string.Empty">
-                            <Icon Name="x" />
-                        </button>
-                    }
-                </div>
-                @if (!string.IsNullOrWhiteSpace(searchQuery))
-                {
-                    var categoryResults = GetCategorySearchResults();
-                    var searchResults = GetSearchResults();
-                    <div class="search-results" role="region" aria-label="Sökresultat" aria-live="polite">
-                        @if (categoryResults.Count == 0 && searchResults.Count == 0)
-                        {
-                            <p class="search-empty">Inga kategorier eller händelser hittades.</p>
-                        }
-                        else
-                        {
-                            <ul>
-                                @foreach (var result in categoryResults)
-                                {
-                                    <li>
-                                        <button class="search-result" type="button" @onclick="() => OpenCategorySearchResult(result.Category)">
-                                            <span class="search-result-copy">
-                                                <strong>@result.Category.Name</strong>
-                                                <span>@(result.MatchingDetails is null ? "Kategori" : $"Uppgift · {result.MatchingDetails}")</span>
-                                            </span>
-                                            <span class="search-result-kind">Kategori</span>
-                                        </button>
-                                    </li>
-                                }
-                                @foreach (var result in searchResults)
-                                {
-                                    <li>
-                                        <button class="search-result" type="button" @onclick="() => OpenSearchResult(result)">
-                                            <span class="search-result-copy">
-                                                <strong>@result.Entry.Title</strong>
-                                                <span>@result.Category.Name · @result.SubCategory.Name</span>
-                                            </span>
-                                            <time datetime="@result.Entry.Date.ToString("yyyy-MM-dd")">
-                                                @result.Entry.Date.ToString("yyyy-MM-dd", SwedishCulture)
-                                            </time>
-                                        </button>
-                                    </li>
-                                }
-                            </ul>
-                        }
-                    </div>
-                }
-            </section>
+            <StilAlert Variant="@(backupError ? StilVariant.Danger : StilVariant.Success)" class="page-message">@backupMessage</StilAlert>
         }
 
-        <section class="category-section" aria-labelledby="category-heading">
-            <div class="section-heading">
-                <h2 id="category-heading">Kategorier</h2>
-                <details class="utility-menu">
-                    <summary class="secondary-button utility-menu-trigger">
-                        <Icon Name="ellipsis" />
-                        Verktyg
-                    </summary>
-                    <div class="utility-menu-panel">
-                        <button class="utility-menu-item" type="button" @onclick="ExportBackup">
-                            <Icon Name="download" />
-                            <span>Exportera backup</span>
-                        </button>
-                        @if (HasLogEntries)
-                        {
-                            <button class="utility-menu-item" type="button" @onclick="ExportCsv">
-                                <Icon Name="file-spreadsheet" />
-                                <span>Exportera CSV</span>
-                            </button>
-                        }
-                        <InputFile id="backup-file" OnChange="ImportBackup" accept=".json,application/json" />
-                        <label class="utility-menu-item import-backup-button" for="backup-file">
-                            <Icon Name="upload" />
-                            <span>Återställ backup</span>
-                        </label>
-                        @if (HasScheduledEntries)
-                        {
-                            <button class="utility-menu-item" type="button" @onclick="ExportCalendar">
-                                <Icon Name="calendar-days" />
-                                <span>Ladda ner kalenderfil</span>
-                            </button>
-                            <p class="calendar-export-help">Importera i kalenderappen. Exportera igen när schemat ändras.</p>
-                        }
-                        @if (HasSampleData)
-                        {
-                            <button class="utility-menu-item utility-menu-danger" type="button" @onclick="ClearSampleData">
-                                <Icon Name="trash-2" />
-                                <span>Rensa exempeldata</span>
-                            </button>
-                        }
-                    </div>
-                </details>
+        @if (isLoading)
+        {
+            <div class="empty-state" aria-live="polite">
+                <span class="loading-indicator"></span>
+                <p>Hämtar dina kategorier…</p>
             </div>
-            @if (!string.IsNullOrEmpty(backupMessage))
-            {
-                <p class="backup-message @(backupError ? "is-error" : "")" role="status">@backupMessage</p>
-            }
-
-            @if (isLoading)
-            {
-                <div class="empty-state" aria-live="polite">
-                    <span class="loading-indicator"></span>
-                    <p>Hämtar dina kategorier…</p>
-                </div>
-            }
-            else if (categories.Count == 0)
-            {
-                <div class="empty-state">
-                    <p>Inga kategorier ännu.</p>
-                </div>
-            }
-            else
-            {
-                <div class="category-grid">
-                    @foreach (var category in categories)
-                    {
-                        <article class="category-card-item @(selectedCategory?.Id == category.Id ? "is-selected" : "")">
-                            <button class="category-card"
-                                    type="button"
-                                    @onclick="() => SelectCategory(category)"
-                                    aria-pressed="@(selectedCategory?.Id == category.Id)">
-                                <span class="category-icon"><Icon Name="@category.Icon" /></span>
-                                <span class="category-card-copy">
-                                    <span class="category-name">@category.Name</span>
-                                    <span class="category-meta">@GetCategorySummary(category)</span>
-                                </span>
-                            </button>
-                            <div class="category-card-actions">
-                                <button class="text-button row-action" type="button" aria-label="Redigera kategori @category.Name" @onclick="() => OpenEditCategory(category)">
-                                    <Icon Name="pencil" />
-                                </button>
-                                <button class="text-button row-action delete-action" type="button" aria-label="Ta bort kategori @category.Name" @onclick="() => DeleteCategory(category)">
-                                    <Icon Name="trash-2" />
-                                </button>
-                            </div>
-                        </article>
-                    }
-                </div>
-            }
-        </section>
-
-        @if (HasCostEntries)
+        }
+        else if (selectedCategory is null)
         {
-            var yearlyCosts = GetYearlyCostSummary();
-            <section class="cost-summary-section" aria-labelledby="cost-summary-heading">
-                <div class="section-heading cost-summary-heading">
-                    <h2 id="cost-summary-heading">Kostnader</h2>
-                    <label class="cost-year-select" for="cost-summary-year">
-                        <span>År</span>
-                        <select id="cost-summary-year" @bind="selectedCostYear">
-                            @foreach (var year in GetCostSummaryYears())
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var tasks = GetOpenTasks();
+            var overdue = tasks.Where(task => task.Entry.FollowUpDate < today).ToList();
+            var upcoming = tasks.Where(task => task.Entry.FollowUpDate >= today && task.Entry.FollowUpDate <= today.AddDays(30)).ToList();
+            var undated = tasks.Where(task => task.Entry.FollowUpDate is null).ToList();
+            var later = tasks.Where(task => task.Entry.FollowUpDate > today.AddDays(30)).ToList();
+
+            <div class="overview-top">
+                <div>
+                    <h1>@Capitalize(today.ToString("dddd d MMMM", SwedishCulture))</h1>
+                    <p>@(overdue.Count == 0 ? "Inget försenat" : overdue.Count == 1 ? "1 försenad" : $"{overdue.Count} försenade"), @upcoming.Count inom 30 dagar, @undated.Count utan datum.</p>
+                </div>
+                @if (categories.Count > 0)
+                {
+                    <section class="log-search" aria-label="Sök i kategorier och loggbok">
+                        <div class="search-box">
+                            <Icon Name="search" />
+                            <label class="visually-hidden" for="log-search-input">Sök i kategorier och loggbok</label>
+                            <input id="log-search-input"
+                                   type="search"
+                                   @bind="searchQuery"
+                                   @bind:event="oninput"
+                                   placeholder="Sök i kategorier, uppgifter och händelser"
+                                   autocomplete="off" />
+                            @if (!string.IsNullOrWhiteSpace(searchQuery))
                             {
-                                <option value="@year">@year</option>
+                                <button class="search-clear" type="button" aria-label="Rensa sökning" @onclick="() => searchQuery = string.Empty">
+                                    <Icon Name="x" />
+                                </button>
                             }
-                        </select>
-                    </label>
-                </div>
-                <div class="cost-summary-total">
-                    <span>Totalt @selectedCostYear</span>
-                    <strong>@FormatCurrency(yearlyCosts.Sum(summary => summary.Total))</strong>
-                </div>
-                @if (yearlyCosts.Count > 0)
-                {
-                    <ul class="cost-category-list">
-                        @foreach (var summary in yearlyCosts)
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(searchQuery))
                         {
-                            <li @key="summary.Category.Id">
-                                <span>@summary.Category.Name</span>
-                                <strong>@FormatCurrency(summary.Total)</strong>
-                            </li>
+                            var categoryResults = GetCategorySearchResults();
+                            var searchResults = GetSearchResults();
+                            <div class="search-results" role="region" aria-label="Sökresultat" aria-live="polite">
+                                @if (categoryResults.Count == 0 && searchResults.Count == 0)
+                                {
+                                    <p class="search-empty">Inga kategorier eller händelser hittades.</p>
+                                }
+                                else
+                                {
+                                    <ul>
+                                        @foreach (var result in categoryResults)
+                                        {
+                                            <li>
+                                                <button class="search-result" type="button" @onclick="() => ShowCategory(result.Category)">
+                                                    <span class="search-result-copy">
+                                                        <strong>@result.Category.Name</strong>
+                                                        <span>@(result.MatchingDetails is null ? "Kategori" : $"Uppgift · {result.MatchingDetails}")</span>
+                                                    </span>
+                                                    <span class="search-result-kind">Kategori</span>
+                                                </button>
+                                            </li>
+                                        }
+                                        @foreach (var result in searchResults)
+                                        {
+                                            <li>
+                                                <button class="search-result" type="button" @onclick="() => ShowCategory(result.Category)">
+                                                    <span class="search-result-copy">
+                                                        <strong>@result.Entry.Title</strong>
+                                                        <span>@result.Category.Name · @result.SubCategory.Name</span>
+                                                    </span>
+                                                    <time datetime="@result.Entry.Date.ToString("yyyy-MM-dd")">
+                                                        @result.Entry.Date.ToString("yyyy-MM-dd", SwedishCulture)
+                                                    </time>
+                                                </button>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
                         }
-                    </ul>
+                    </section>
                 }
-                else
-                {
-                    <p class="cost-summary-empty">Inga kostnader registrerade för @selectedCostYear.</p>
-                }
-            </section>
-        }
+            </div>
 
-        @{
-            var reminders = GetReminders();
-        }
-        @if (reminders.Count > 0)
-        {
-            <section class="reminders-section" aria-labelledby="reminders-heading">
-                <div class="section-heading">
-                    <h2 id="reminders-heading">Att göra</h2>
-                </div>
-                <div class="reminder-list">
-                    @foreach (var reminder in reminders)
+            <div class="stil-grid overview-grid">
+                <div class="stil-col-12 stil-col-md-8">
+                    @if (HasAssets)
                     {
-                        <article class="reminder-item">
-                            <span class="reminder-copy">
-                                <span class="reminder-title">@reminder.Entry.Title</span>
-                                <span class="reminder-location">@reminder.Category.Name · @reminder.SubCategory.Name</span>
-                            </span>
-                            <span class="reminder-date @(reminder.Entry.FollowUpDate is { } dueDate && dueDate < DateOnly.FromDateTime(DateTime.Today) ? "is-overdue" : reminder.Entry.FollowUpDate.HasValue ? "" : "is-undated")">
-                                @(reminder.Entry.FollowUpDate is { } date
-                                    ? GetReminderStatus(date)
-                                    : "Utan datum · inte klart")
-                            </span>
-                            <span class="reminder-actions">
-                                <button class="text-button" type="button" @onclick="() => SelectCategory(reminder.Category)">Visa</button>
-                                <button class="secondary-button" type="button" @onclick="() => OpenCompleteReminder(reminder)">Registrera utfört</button>
-                            </span>
-                        </article>
+                        <form class="quick-add" aria-label="Lägg till uppgift" @onsubmit="AddQuickTask">
+                            <input class="stil-input" id="quick-title" aria-label="Ny uppgift" placeholder="Ex. boka sotning" maxlength="100" autocomplete="off" required @bind="quickTitle" />
+                            <select class="stil-select" aria-label="Tillgång" value="@QuickAsset?.Id" @onchange="args => quickAssetId = Guid.Parse((string)args.Value!)">
+                                @foreach (var category in categories.Where(category => category.SubCategories.Count > 0))
+                                {
+                                    <optgroup label="@category.Name">
+                                        @foreach (var asset in category.SubCategories.OrderBy(asset => asset.Name, StringComparer.CurrentCultureIgnoreCase))
+                                        {
+                                            <option value="@asset.Id">@asset.Name</option>
+                                        }
+                                    </optgroup>
+                                }
+                            </select>
+                            <input class="stil-input" type="date" aria-label="Datum (valfritt)" title="Datum (valfritt)" @bind="quickDate" />
+                            <StilButton Type="submit">Lägg till</StilButton>
+                        </form>
+                    }
+
+                    @TaskGroup("Försenat", overdue, today)
+                    @TaskGroup("Närmaste 30 dagarna", upcoming, today)
+                    @TaskGroup("Utan datum", undated, today)
+                    @if (later.Count > 0)
+                    {
+                        <StilAccordion class="task-group">
+                            <StilAccordionItem Title="@($"Längre fram, {later.Count} {(later.Count == 1 ? "uppgift" : "uppgifter")}")">
+                                @TaskList(later, today)
+                            </StilAccordionItem>
+                        </StilAccordion>
+                    }
+                    @if (tasks.Count == 0)
+                    {
+                        <div class="empty-state">
+                            <p>@(HasAssets ? "Inget att göra just nu." : "Lägg till en kategori och en tillgång, till exempel en bil eller bostad, för att börja planera.")</p>
+                        </div>
                     }
                 </div>
-            </section>
-        }
 
-        @if (selectedCategory is not null)
+                <aside class="stil-col-12 stil-col-md-4 stil-stack">
+                    <StilCard Title="Kategorier">
+                        <HeaderActions>
+                            <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="OpenAddCategory"><Icon Name="plus" /> Ny kategori</StilButton>
+                        </HeaderActions>
+                        <ChildContent>
+                            @if (categories.Count == 0)
+                            {
+                                <p>Inga kategorier ännu.</p>
+                            }
+                            else
+                            {
+                                <StilList Flush="true" class="category-list">
+                                    @foreach (var category in categories)
+                                    {
+                                        <StilListItem @key="category.Id" Title="@category.Name" Description="@GetCategorySummary(category)" OnClick="() => ShowCategory(category)">
+                                            <Start><Icon Name="@category.Icon" /></Start>
+                                            <End><StilIcon Name="@StilIcons.ChevronRight" /></End>
+                                        </StilListItem>
+                                    }
+                                </StilList>
+                            }
+                        </ChildContent>
+                    </StilCard>
+                    @if (HasScheduledEntries)
+                    {
+                        <StilCard>
+                            <TaskCalendar Tasks="tasks" Today="today" />
+                        </StilCard>
+                    }
+                    @if (HasCostEntries)
+                    {
+                        var yearlyCosts = GetYearlyCostSummary();
+                        var total = yearlyCosts.Sum(summary => summary.Total);
+                        <StilCard Title="Kostnader">
+                            <HeaderActions>
+                                <select class="stil-select stil-select-sm" aria-label="År" @bind="selectedCostYear">
+                                    @foreach (var year in GetCostSummaryYears())
+                                    {
+                                        <option value="@year">@year</option>
+                                    }
+                                </select>
+                            </HeaderActions>
+                            <ChildContent>
+                                <p class="cost-total">@FormatCurrency(total)</p>
+                                @foreach (var summary in yearlyCosts)
+                                {
+                                    <div class="cost-row" @key="summary.Category.Id">
+                                        <span>@summary.Category.Name</span>
+                                        <span>@FormatCurrency(summary.Total)</span>
+                                        <StilProgress Value="(double)summary.Total" Max="(double)total" Label="@($"Andel för {summary.Category.Name}")" />
+                                    </div>
+                                }
+                            </ChildContent>
+                        </StilCard>
+                    }
+                </aside>
+            </div>
+        }
+        else
         {
             <section class="details-section" aria-labelledby="details-heading">
+                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" class="back-button" OnClick="() => ShowCategory(null)"><StilIcon Name="@StilIcons.ChevronLeft" /> Översikt</StilButton>
                 <div class="section-heading details-heading">
-                    <h2 id="details-heading">@selectedCategory.Name</h2>
+                    <h1 id="details-heading">@selectedCategory.Name</h1>
                     <div class="details-actions">
                         <button class="secondary-button" type="button" @onclick="OpenAddSubCategory">Lägg till tillgång</button>
                         <button class="text-button" type="button" aria-label="Redigera information för kategorin @selectedCategory.Name" @onclick="() => OpenEditCategoryDetails(selectedCategory)">
                             Kategoriinfo
                         </button>
-                        <button class="text-button" type="button" @onclick="() => selectedCategory = null">Stäng</button>
+                        <button class="text-button row-action" type="button" aria-label="Redigera kategori @selectedCategory.Name" @onclick="() => OpenEditCategory(selectedCategory)">
+                            <Icon Name="pencil" />
+                        </button>
+                        <button class="text-button row-action delete-action" type="button" aria-label="Ta bort kategori @selectedCategory.Name" @onclick="() => DeleteCategory(selectedCategory)">
+                            <Icon Name="trash-2" />
+                        </button>
                     </div>
                 </div>
                 @if (selectedCategory.Details.Any(detail =>
@@ -461,6 +449,19 @@
     </main>
 </div>
 
+<div class="stil-toast-container" role="status">
+    @if (completedTask is { } completed)
+    {
+        <div class="stil-toast stil-toast-success" @key="completed">
+            <div class="stil-toast-body">
+                @completed.Message
+                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="UndoComplete">Ångra</StilButton>
+            </div>
+            <button type="button" class="stil-close" aria-label="Stäng" @onclick="() => completedTask = null"></button>
+        </div>
+    }
+</div>
+
 @if (isAddCategoryOpen)
 {
     <div class="modal-backdrop" @onclick="CloseAddCategory" @onkeydown="HandleModalKeyDown">
@@ -639,7 +640,7 @@
     </div>
 }
 
-@if (isAddLogEntryOpen && selectedCategory is not null && targetSubCategory is not null)
+@if (isAddLogEntryOpen && targetSubCategory is not null)
 {
     <div class="modal-backdrop" @onclick="CloseAddLogEntry" @onkeydown="HandleModalKeyDown">
         <section class="category-modal" role="dialog" aria-modal="true" aria-labelledby="log-modal-heading" @onclick:stopPropagation="true">
@@ -856,6 +857,14 @@
     private string? subCategoryError;
     private string? photoError;
     private string? logEntryError;
+    private string quickTitle = string.Empty;
+    private Guid quickAssetId;
+    private DateOnly? quickDate;
+    private CompletedTask? completedTask;
+    private bool scrollToTop;
+
+    [SupplyParameterFromQuery(Name = "kategori")]
+    private Guid? CategoryId { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -872,11 +881,176 @@
             }
         }
         selectedCostYear = GetMostRecentCostYear(categories);
-        selectedCategory = null;
         isLoading = false;
         var storedTheme = await JS.InvokeAsync<string?>("localStorage.getItem", ThemeStorageKey);
         isDarkMode = storedTheme == "dark";
         await ApplyTheme();
+    }
+
+    private RenderFragment TaskGroup(string title, List<MaintenanceReminder> tasks, DateOnly today) => @<text>
+        @if (tasks.Count > 0)
+        {
+            <section class="task-group">
+                <h2>@title <small>@tasks.Count</small></h2>
+                @TaskList(tasks, today)
+            </section>
+        }
+    </text>;
+
+    private RenderFragment TaskList(List<MaintenanceReminder> tasks, DateOnly today) => @<StilList>
+        @foreach (var task in tasks)
+        {
+            <TaskRow @key="task.Entry.Id" Item="task" Today="today"
+                     OnComplete="CompleteTask"
+                     OnRegister="OpenCompleteReminder"
+                     OnEdit="item => OpenEditLogEntry(item.SubCategory, item.Entry)"
+                     OnOpenCategory="category => ShowCategory(category)"
+                     OnStepChange="change => ToggleLogInstruction(task.Entry, change.Instruction, change.Args)" />
+        }
+    </StilList>;
+
+    protected override void OnParametersSet()
+    {
+        if (!isLoading)
+        {
+            selectedCategory = categories.FirstOrDefault(category => category.Id == CategoryId);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (scrollToTop)
+        {
+            scrollToTop = false;
+            await JS.InvokeVoidAsync("scrollTo", 0, 0);
+        }
+    }
+
+    /// <summary>Opens a category, or the overview when null. It is part of the address, so the browser's back button works.</summary>
+    private void ShowCategory(Category? category)
+    {
+        selectedCategory = category;
+        searchQuery = string.Empty;
+        ClearEventFilters();
+        scrollToTop = true;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("kategori", category?.Id));
+    }
+
+    private bool HasAssets => categories.Any(category => category.SubCategories.Count > 0);
+
+    private static string Capitalize(string text) => char.ToUpper(text[0], SwedishCulture) + text[1..];
+
+    private async Task ChooseBackupFile() => await JS.InvokeVoidAsync("upkeep.openFilePicker", "backup-file");
+
+    private List<MaintenanceReminder> GetOpenTasks() =>
+        categories
+            .SelectMany(category => category.SubCategories.SelectMany(subCategory =>
+                subCategory.LogEntries
+                    .Where(entry => entry.IsTask && !entry.IsCompleted)
+                    .Select(entry => new MaintenanceReminder(category, subCategory, entry))))
+            .OrderBy(task => task.Entry.FollowUpDate ?? DateOnly.MaxValue)
+            .ThenBy(task => task.Entry.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    /// <summary>The asset picked for a new task, or the first one in the list until one is picked.</summary>
+    private SubCategory? QuickAsset =>
+        categories.SelectMany(category => category.SubCategories).FirstOrDefault(asset => asset.Id == quickAssetId)
+        ?? categories.FirstOrDefault(category => category.SubCategories.Count > 0)?.SubCategories
+            .OrderBy(asset => asset.Name, StringComparer.CurrentCultureIgnoreCase).First();
+
+    private async Task AddQuickTask()
+    {
+        var title = quickTitle.Trim();
+        if (title.Length == 0 || QuickAsset is not { } asset)
+        {
+            return;
+        }
+
+        var entry = new LogEntry { Title = title, IsTask = true, FollowUpDate = quickDate, IsSampleData = false };
+        var originalSampleMarker = asset.IsSampleData;
+        asset.LogEntries.Add(entry);
+        asset.IsSampleData = false;
+        try
+        {
+            await LogService.SaveCategoriesAsync(categories);
+        }
+        catch (JSException)
+        {
+            asset.LogEntries.Remove(entry);
+            asset.IsSampleData = originalSampleMarker;
+            SetBackupMessage("Uppgiften kunde inte sparas. Kontrollera lagringsutrymmet och försök igen.", true);
+            return;
+        }
+
+        quickTitle = string.Empty;
+        quickDate = null;
+    }
+
+    /// <summary>Marks a task as done today without opening the form, with a way to undo it.</summary>
+    private async Task CompleteTask(MaintenanceReminder task)
+    {
+        var original = CloneLogEntry(task.Entry);
+        var originalSampleMarkers = (task.Category.IsSampleData, task.SubCategory.IsSampleData);
+        var existingIds = task.SubCategory.LogEntries.Select(entry => entry.Id).ToHashSet();
+
+        PrepareComplete(task);
+        await CreateLogEntry();
+        if (logEntryError is not null)
+        {
+            // Not saved: the form shows why, and what can be changed.
+            isAddLogEntryOpen = true;
+            return;
+        }
+
+        var next = task.SubCategory.LogEntries.FirstOrDefault(entry => !existingIds.Contains(entry.Id));
+        var message = next?.FollowUpDate is { } nextDate
+            ? $"{task.Entry.Title} är klar. Nästa gång: {nextDate.ToString("d MMMM yyyy", SwedishCulture)}."
+            : $"{task.Entry.Title} är klar.";
+        var completed = new CompletedTask(task, original, next, originalSampleMarkers, message);
+        completedTask = completed;
+        _ = HideCompletedLater(completed);
+    }
+
+    private async Task HideCompletedLater(CompletedTask completed)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(12));
+        if (completedTask == completed)
+        {
+            completedTask = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task UndoComplete()
+    {
+        if (completedTask is not { } completed)
+        {
+            return;
+        }
+
+        completedTask = null;
+        var (category, subCategory, entry) = completed.Task;
+        var completedEntry = CloneLogEntry(entry);
+        CopyLogEntryValues(completed.Original, entry);
+        if (completed.Next is not null)
+        {
+            subCategory.LogEntries.Remove(completed.Next);
+        }
+        (category.IsSampleData, subCategory.IsSampleData) = completed.SampleMarkers;
+
+        try
+        {
+            await LogService.SaveCategoriesAsync(categories);
+        }
+        catch (JSException)
+        {
+            CopyLogEntryValues(completedEntry, entry);
+            if (completed.Next is not null)
+            {
+                subCategory.LogEntries.Add(completed.Next);
+            }
+            SetBackupMessage("Det gick inte att ångra. Kontrollera lagringsutrymmet och försök igen.", true);
+        }
     }
 
     private async Task ToggleTheme()
@@ -889,12 +1063,7 @@
     private async Task ApplyTheme()
     {
         await JS.InvokeVoidAsync("document.documentElement.setAttribute", "data-theme", isDarkMode ? "dark" : "light");
-    }
-
-    private void SelectCategory(Category category)
-    {
-        selectedCategory = category;
-        ClearEventFilters();
+        await JS.InvokeVoidAsync("document.documentElement.setAttribute", "data-stil-theme", isDarkMode ? "dark" : "light");
     }
 
     private void OpenEditCategoryDetails(Category category)
@@ -1055,19 +1224,6 @@
     private decimal GetRepeatIntervalStep() =>
         newLogEntry.RepeatIntervalUnit == RepeatIntervalUnit.Years ? 0.25m : 1m;
 
-    private static string GetRepeatFrequencyLabel(LogEntry entry)
-    {
-        var amount = FormatSwedishNumber(entry.RepeatIntervalValue!.Value, "0.##");
-        var unit = entry.RepeatIntervalUnit switch
-        {
-            RepeatIntervalUnit.Days => entry.RepeatIntervalValue == 1 ? "dag" : "dagar",
-            RepeatIntervalUnit.Months => entry.RepeatIntervalValue == 1 ? "månad" : "månader",
-            RepeatIntervalUnit.Years => "år",
-            _ => throw new InvalidDataException("Händelsen har en ogiltig upprepningsenhet.")
-        };
-        return $"Var {amount} {unit}";
-    }
-
     private static bool IsValidRepeatInterval(decimal? value, RepeatIntervalUnit unit)
     {
         if (!value.HasValue)
@@ -1094,15 +1250,6 @@
             _ => false
         };
     }
-
-    private static DateOnly AddRepeatInterval(DateOnly date, decimal value, RepeatIntervalUnit unit) =>
-        unit switch
-        {
-            RepeatIntervalUnit.Days => date.AddDays(decimal.ToInt32(value)),
-            RepeatIntervalUnit.Months => date.AddMonths(decimal.ToInt32(value)),
-            RepeatIntervalUnit.Years => date.AddMonths(decimal.ToInt32(value * 12)),
-            _ => throw new InvalidDataException("Händelsen har en ogiltig upprepningsenhet.")
-        };
 
     private static string? GetCalendarRepeatRule(LogEntry entry)
     {
@@ -1448,35 +1595,6 @@
     private static bool ContainsSearchText(string? value, string query) =>
         value?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
 
-    private void OpenSearchResult(SearchResult result)
-    {
-        selectedCategory = result.Category;
-        ClearEventFilters();
-        searchQuery = string.Empty;
-    }
-
-    private void OpenCategorySearchResult(Category category)
-    {
-        selectedCategory = category;
-        ClearEventFilters();
-        searchQuery = string.Empty;
-    }
-
-    private List<MaintenanceReminder> GetReminders()
-    {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var lastReminderDate = today.AddDays(30);
-        return categories
-            .SelectMany(category => category.SubCategories.SelectMany(subCategory =>
-                subCategory.LogEntries
-                    .Where(entry => entry.IsTask && !entry.IsCompleted &&
-                        (!entry.FollowUpDate.HasValue || entry.FollowUpDate.Value <= lastReminderDate))
-                    .Select(entry => new MaintenanceReminder(category, subCategory, entry))))
-            .OrderBy(reminder => reminder.Entry.FollowUpDate.HasValue ? 0 : 1)
-            .ThenBy(reminder => reminder.Entry.FollowUpDate)
-            .ToList();
-    }
-
     private static string GetTaskStatus(LogEntry entry)
     {
         if (entry.IsCompleted)
@@ -1505,25 +1623,8 @@
 
         var status = $"Ska göras · {dueDate.ToString("yyyy-MM-dd", SwedishCulture)}";
         return entry.RepeatIntervalValue.HasValue
-            ? $"{status} · {GetRepeatFrequencyLabel(entry)}"
+            ? $"{status} · {RepeatInterval.Label(entry)}"
             : status;
-    }
-
-    private static string GetReminderStatus(DateOnly date)
-    {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        if (date < today)
-        {
-            return $"Försenad · {date.ToString("yyyy-MM-dd", SwedishCulture)}";
-        }
-        if (date == today)
-        {
-            return "Idag";
-        }
-
-        var daysUntil = date.DayNumber - today.DayNumber;
-        var relativeDate = daysUntil == 1 ? "Imorgon" : $"Om {daysUntil} dagar";
-        return $"{relativeDate} · {date.ToString("yyyy-MM-dd", SwedishCulture)}";
     }
 
     private void OpenAddCategory()
@@ -1589,7 +1690,7 @@
                 Icon = newCategory.Icon
             };
             categories.Add(category);
-            selectedCategory = category;
+            ShowCategory(category);
         }
         else
         {
@@ -1625,7 +1726,7 @@
         categories.Remove(category);
         if (selectedCategory?.Id == category.Id)
         {
-            selectedCategory = null;
+            ShowCategory(null);
         }
         selectedCostYear = GetMostRecentCostYear(categories);
         await LogService.SaveCategoriesAsync(categories);
@@ -1753,26 +1854,24 @@
 
     private void OpenCompleteReminder(MaintenanceReminder reminder)
     {
-        selectedCategory = reminder.Category;
+        PrepareComplete(reminder);
+        isAddLogEntryOpen = true;
+    }
+
+    private void PrepareComplete(MaintenanceReminder reminder)
+    {
+        completedTask = null;
         targetSubCategory = reminder.SubCategory;
         editingLogEntry = null;
         completingReminder = reminder.Entry;
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var recurrenceBaseDate = reminder.Entry.FollowUpDate is { } dueDate && dueDate > today
-            ? dueDate
-            : today;
         newLogEntry = new NewLogEntryInput
         {
             Date = today,
             IsTask = true,
             HasFollowUpDate = reminder.Entry.RepeatIntervalValue.HasValue,
             Title = reminder.Entry.Title,
-            FollowUpDate = reminder.Entry.RepeatIntervalValue.HasValue
-                ? AddRepeatInterval(
-                    recurrenceBaseDate,
-                    reminder.Entry.RepeatIntervalValue.Value,
-                    reminder.Entry.RepeatIntervalUnit)
-                : null,
+            FollowUpDate = RepeatInterval.Next(reminder.Entry, today),
             RepeatIntervalValue = reminder.Entry.RepeatIntervalValue,
             RepeatIntervalUnit = reminder.Entry.RepeatIntervalUnit,
             Notes = reminder.Entry.Notes,
@@ -1786,11 +1885,11 @@
         };
         photoError = null;
         logEntryError = null;
-        isAddLogEntryOpen = true;
     }
 
     private void OpenEditLogEntry(SubCategory subCategory, LogEntry entry)
     {
+        completedTask = null;
         targetSubCategory = subCategory;
         editingLogEntry = entry;
         completingReminder = null;
@@ -2118,9 +2217,9 @@
         try
         {
             await LogService.SaveCategoriesAsync(categories);
-            if (destinationCategory != sourceCategory)
+            if (selectedCategory is not null && destinationCategory != sourceCategory)
             {
-                selectedCategory = destinationCategory;
+                ShowCategory(destinationCategory);
             }
         }
         catch (JSException)
@@ -2551,7 +2650,8 @@
             await LogService.SaveCategoriesAsync(backup!.Categories);
             categories = backup.Categories;
             selectedCostYear = GetMostRecentCostYear(categories);
-            selectedCategory = null;
+            completedTask = null;
+            ShowCategory(null);
             SetBackupMessage("Säkerhetskopian återställdes.");
         }
         catch (JsonException)
@@ -2773,7 +2873,7 @@
         await LogService.SaveCategoriesAsync(categories);
         if (selectedCategory is not null && !categories.Contains(selectedCategory))
         {
-            selectedCategory = null;
+            ShowCategory(null);
         }
     }
 
@@ -2893,7 +2993,12 @@
         public List<LogInstruction> Instructions { get; set; } = [];
     }
 
-    private sealed record MaintenanceReminder(Category Category, SubCategory SubCategory, LogEntry Entry);
+    private sealed record CompletedTask(
+        MaintenanceReminder Task,
+        LogEntry Original,
+        LogEntry? Next,
+        (bool Category, bool? SubCategory) SampleMarkers,
+        string Message);
 
     private sealed record CategorySearchResult(Category Category, string? MatchingDetails);
 

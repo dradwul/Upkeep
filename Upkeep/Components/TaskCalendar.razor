@@ -1,0 +1,63 @@
+@using System.Globalization
+
+@* A small month that marks the days with something to do. Pick a day to see what it holds. *@
+<StilCalendar TItem="Occurrence" Mini="true" ShowWeekNumbers="false" ShowFreeTime="false"
+              Items="occurrences" Start="@(item => item.Date.ToDateTime(DayStart))" End="@(item => item.Date.ToDateTime(DayEnd))"
+              Month="month" MonthChanged="ShowMonth" @bind-SelectedDate="selectedDate"
+              Culture="SwedishCulture" OneEventText="1 uppgift" EventsFormat="{0} uppgifter" BookedFormat="planerat" FreeText="Inget planerat" />
+@if (selectedDate is { } date)
+{
+    var onDate = occurrences.Where(item => item.Date == date).ToList();
+    <div class="calendar-day" aria-live="polite">
+        <h3>@date.ToString("dddd d MMMM", SwedishCulture)</h3>
+        @if (onDate.Count == 0)
+        {
+            <p>Inget planerat.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var item in onDate)
+                {
+                    <li>@item.Task.Entry.Title <span>@item.Task.SubCategory.Name</span></li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo SwedishCulture = CultureInfo.GetCultureInfo("sv-SE");
+    // Tasks have no time of day. Half a working day gives one task a visible tint, and two a stronger one.
+    private static readonly TimeOnly DayStart = new(8, 0);
+    private static readonly TimeOnly DayEnd = new(12, 30);
+    private List<Occurrence> occurrences = [];
+    private DateOnly? month;
+    private DateOnly? selectedDate;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MaintenanceReminder> Tasks { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    protected override void OnParametersSet() => FindOccurrences();
+
+    private void ShowMonth(DateOnly? shown)
+    {
+        month = shown;
+        FindOccurrences();
+    }
+
+    private void FindOccurrences()
+    {
+        var shown = month ?? Today;
+        // The grid also shows the first days of the next month.
+        var last = new DateOnly(shown.Year, shown.Month, 1).AddMonths(1).AddDays(6);
+        occurrences = Tasks
+            .SelectMany(task => RepeatInterval.Dates(task.Entry, Today, last).Select(date => new Occurrence(task, date)))
+            .ToList();
+    }
+
+    private sealed record Occurrence(MaintenanceReminder Task, DateOnly Date);
+}

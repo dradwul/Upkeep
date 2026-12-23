@@ -4,8 +4,16 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ## [Unreleased]
 
+### Changed
+
+- Build the overview with the Stil component library: open tasks grouped by when they are due, with categories, a small calendar, and costs beside them.
+- Show a category on its own page with its own address, so the back button works.
+- Write repeat intervals as "Varje månad" or "Var 6:e månad".
+- Always use Swedish for month and day names, whatever the language of the browser.
+
 ### Fixed
 
+- Close the tools menu when tapping outside it and after choosing an action.
 - Set the GitHub Pages base path before publishing, so `index.html` matches its hash in the service worker manifest and the offline cache and update prompt can install. The workflow now stops if they differ.
 - Draw icons inline instead of loading Lucide from a CDN, so they work offline and the theme button switches between moon and sun.
 - Serve the font from the app as a 23 kB Latin file instead of loading 5.5 MB from a CDN, so it works offline.
@@ -16,6 +24,8 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Add a task directly from the overview, with an asset and an optional date.
+- Tick a task on the overview to mark it as done today, with undo.
 - Add required asset names and types with optional, type-specific information fields for cars, homes, bicycles, equipment, and other assets.
 - Add a discreet PWA update prompt that lets users activate a waiting service worker and reload when convenient.
 - Model categories as asset types and their subcategories as individual assets; move entries (including complete recurrence series) between assets and show checklist progress.

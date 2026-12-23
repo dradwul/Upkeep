@@ -96,6 +96,9 @@ window.upkeep = {
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
+    openFilePicker(id) {
+        document.getElementById(id)?.click();
+    },
     clearFileInput(id) {
         const input = document.getElementById(id);
         if (input) {

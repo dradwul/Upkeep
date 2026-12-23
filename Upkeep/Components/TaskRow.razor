@@ -1,0 +1,124 @@
+@using System.Globalization
+
+@* One open task on the overview: tick it off, or open it to see notes, steps and more actions. *@
+<StilListItem class="task-row">
+    <Start>
+        @* A new key gives a fresh, unticked box if the task could not be saved as done. *@
+        <input @key="attempts" class="stil-check-input" type="checkbox" aria-label="Klart: @Entry.Title" @onchange="Complete" />
+    </Start>
+    <ChildContent>
+        <button class="task-toggle" type="button" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@panelId" @onclick="() => isOpen = !isOpen">
+            <span class="stil-list-item-title">@Entry.Title</span>
+            <span class="stil-list-item-description"><Icon Name="@Item.Category.Icon" />@Summary</span>
+        </button>
+        <div class="task-panel" id="@panelId" hidden="@(!isOpen)">
+            @if (isOpen)
+            {
+                @if (!string.IsNullOrWhiteSpace(Entry.Notes))
+                {
+                    <p>@Entry.Notes</p>
+                }
+                @if (Entry.Instructions.Count > 0)
+                {
+                    <ul class="task-steps" aria-label="Instruktioner">
+                        @foreach (var instruction in Entry.Instructions)
+                        {
+                            <li @key="instruction.Id">
+                                <label class="stil-check">
+                                    <input class="stil-check-input" type="checkbox" checked="@instruction.IsCompleted" @onchange="args => OnStepChange.InvokeAsync((instruction, args))" />
+                                    @instruction.Text
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                }
+                <div class="stil-cluster stil-gap-2">
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="() => OnRegister.InvokeAsync(Item)">Registrera utfört</StilButton>
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnEdit.InvokeAsync(Item)">Ändra</StilButton>
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnOpenCategory.InvokeAsync(Item.Category)">Visa @Item.Category.Name</StilButton>
+                </div>
+            }
+        </div>
+    </ChildContent>
+    <End>
+        @if (Entry.FollowUpDate is { } date)
+        {
+            var days = date.DayNumber - Today.DayNumber;
+            <time datetime="@date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" title="@date.ToString("D", SwedishCulture)">
+                @if (days <= 7)
+                {
+                    <StilBadge Subtle="true" Variant="@(days < 0 ? StilVariant.Danger : StilVariant.Warning)">@DueText(date, days)</StilBadge>
+                }
+                else
+                {
+                    <span class="task-date">@DueText(date, days)</span>
+                }
+            </time>
+        }
+    </End>
+</StilListItem>
+
+@code {
+    private static readonly CultureInfo SwedishCulture = CultureInfo.GetCultureInfo("sv-SE");
+    private bool isOpen;
+    private int attempts;
+    private string panelId = string.Empty;
+
+    [Parameter, EditorRequired]
+    public MaintenanceReminder Item { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<MaintenanceReminder> OnComplete { get; set; }
+
+    [Parameter]
+    public EventCallback<MaintenanceReminder> OnRegister { get; set; }
+
+    [Parameter]
+    public EventCallback<MaintenanceReminder> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<Category> OnOpenCategory { get; set; }
+
+    [Parameter]
+    public EventCallback<(LogInstruction Instruction, ChangeEventArgs Args)> OnStepChange { get; set; }
+
+    private LogEntry Entry => Item.Entry;
+
+    private string Summary
+    {
+        get
+        {
+            var parts = new List<string> { Item.Category.Name, Item.SubCategory.Name };
+            if (Entry.RepeatIntervalValue.HasValue)
+            {
+                parts.Add(RepeatInterval.Label(Entry).ToLower(SwedishCulture));
+            }
+            if (Entry.Instructions.Count > 0)
+            {
+                parts.Add($"{Entry.Instructions.Count(instruction => instruction.IsCompleted)} av {Entry.Instructions.Count} steg");
+            }
+            return string.Join(" · ", parts);
+        }
+    }
+
+    protected override void OnParametersSet() => panelId = $"task-{Entry.Id}";
+
+    private async Task Complete()
+    {
+        await OnComplete.InvokeAsync(Item);
+        attempts++;
+    }
+
+    private string DueText(DateOnly date, int days) => days switch
+    {
+        < -1 => $"{-days} dagar sen",
+        -1 => "1 dag sen",
+        0 => "I dag",
+        1 => "I morgon",
+        <= 30 => $"Om {days} dagar",
+        _ => date.ToString(date.Year == Today.Year ? "d MMM" : "d MMM yyyy", SwedishCulture)
+    };
+}

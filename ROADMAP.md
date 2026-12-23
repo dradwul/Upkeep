@@ -98,7 +98,7 @@ saved values, and validation tells the user how to fix an input.
 
 Address request 11.
 
-- [ ] Close the tools disclosure when tapping outside it and after choosing an
+- [x] Close the tools disclosure when tapping outside it and after choosing an
   action, including on mobile.
 - [ ] Verify keyboard dismissal, focus handling, and screen-reader state for the
   disclosure.
