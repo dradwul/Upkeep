@@ -10,18 +10,12 @@
 
 <div class="dashboard">
     <header class="dashboard-header">
-        <a class="brand" href="" aria-label="Upkeep startsida">
-            <span class="brand-up" aria-hidden="true">
-                <span class="brand-up-word">Up</span>
-                <svg class="brand-up-arrow" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 19V5m-7 7 7-7 7 7" />
-                </svg>
-            </span><span class="brand-keep">keep</span>
-        </a>
+        <Brand />
         <div class="stil-cluster stil-gap-2">
             <StilDropdown Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" AlignEnd="true">
                 <Toggle><Icon Name="ellipsis" /> Verktyg</Toggle>
                 <ChildContent>
+                    <StilDropdownItem OnClick="OpenStarter"><Icon Name="house" /> Färdigt underhållsschema</StilDropdownItem>
                     <StilDropdownItem OnClick="ExportBackup"><Icon Name="download" /> Exportera backup</StilDropdownItem>
                     @if (HasLogEntries)
                     {
@@ -154,6 +148,16 @@
                         </form>
                     }
 
+                    @if (ShowStarterOffer)
+                    {
+                        <div class="starter-offer">
+                            <p><strong>Har du hus eller bil?</strong> Lägg in ett färdigt underhållsschema och ändra det som inte passar.</p>
+                            <div class="stil-cluster stil-gap-2">
+                                <StilButton Size="StilSize.Small" OnClick="OpenStarter">Välj schema</StilButton>
+                                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="DismissStarter">Nej tack</StilButton>
+                            </div>
+                        </div>
+                    }
                     @DebtGroup("Dags att reglera", dueDebts, today)
                     @TaskGroup("Försenat", overdue, today)
                     @TaskGroup("Närmaste 30 dagarna", upcoming, today)
@@ -236,6 +240,13 @@
                             }
                         </ChildContent>
                     </StilCard>
+                    @if (PlusOffer.IsOpen(today))
+                    {
+                        <StilCard Title="Upkeep Plus">
+                            <p>Automatisk backup och mejl när något ska göras.</p>
+                            <StilButton Href="plus" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline">Läs mer</StilButton>
+                        </StilCard>
+                    }
                     @if (HasScheduledEntries)
                     {
                         <StilCard>
@@ -914,6 +925,7 @@
     {
         categories = (await LogService.GetCategoriesAsync()).ToList();
         debts = await LogService.GetDebtsAsync();
+        isStarterDismissed = await JS.InvokeAsync<string?>("localStorage.getItem", StarterDismissedStorageKey) is not null;
         if (MigrateLegacyRepeatIntervals(categories))
         {
             try

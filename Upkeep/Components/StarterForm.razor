@@ -1,0 +1,135 @@
+@using System.ComponentModel.DataAnnotations
+
+@* Pick ready-made maintenance for a home or a car, shown in a dialog. *@
+<EditForm Model="input" OnValidSubmit="Submit" class="stil-form">
+    <DataAnnotationsValidator />
+    <StilRadioGroup TValue="AssetType" Label="Vad gäller det?" Value="schedule.AssetType" ValueChanged="ChooseSchedule" ValueExpression="() => schedule.AssetType" Inline="true"
+                    Items="StarterSchedule.All.Select(item => item.AssetType)" ItemText="@(type => StarterSchedule.All.First(item => item.AssetType == type).Label)" />
+    @if (Existing.Count > 0)
+    {
+        <div class="stil-field">
+            <label class="stil-label" for="starter-asset">Lägg i</label>
+            <select id="starter-asset" class="stil-select" value="@assetId" @onchange="args => ChooseAsset(Guid.TryParse(args.Value?.ToString(), out var id) ? id : null)">
+                @foreach (var asset in Existing)
+                {
+                    <option value="@asset.Id">@asset.Name</option>
+                }
+                <option value="">Något nytt…</option>
+            </select>
+        </div>
+    }
+    @if (assetId is null)
+    {
+        <StilTextBox Label="Namn" @bind-Value="input.Name" maxlength="60" autocomplete="off" />
+    }
+
+    <fieldset class="starter-tasks">
+        <legend class="stil-label">Uppgifter och första datum</legend>
+        @foreach (var row in rows)
+        {
+            <div class="starter-row" @key="row.Task">
+                <label class="stil-check">
+                    <input class="stil-check-input" type="checkbox" @bind="row.IsSelected" />
+                    <span>@row.Task.Title <small>@row.Interval</small></span>
+                </label>
+                <input class="stil-input" type="date" aria-label="Första datum: @row.Task.Title" disabled="@(!row.IsSelected)" @bind="row.Date" />
+            </div>
+        }
+        @if (rows.Count == 0)
+        {
+            <p class="field-help">Alla uppgifter i schemat finns redan.</p>
+        }
+    </fieldset>
+    <p class="field-help">Datum och intervall är förslag. Allt går att ändra eller ta bort efteråt.</p>
+    @if (error is not null)
+    {
+        <StilAlert Variant="StilVariant.Danger">@error</StilAlert>
+    }
+    <div class="modal-actions">
+        <StilButton Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => Dialog.Close()">Avbryt</StilButton>
+        <StilButton Type="submit" Disabled="SelectedCount == 0">@(SelectedCount switch { 0 => "Lägg till", 1 => "Lägg till 1 uppgift", _ => $"Lägg till {SelectedCount} uppgifter" })</StilButton>
+    </div>
+</EditForm>
+
+@code {
+    private readonly Input input = new();
+    private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+    private StarterSchedule schedule = StarterSchedule.Home;
+    private List<Row> rows = [];
+    private Guid? assetId;
+    private string? error;
+
+    [CascadingParameter]
+    private StilDialogReference Dialog { get; set; } = null!;
+
+    /// <summary>The user's own homes and cars, without examples.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SubCategory> OwnAssets { get; set; } = [];
+
+    /// <summary>Saves the tasks and returns false if there was no room for them.</summary>
+    [Parameter, EditorRequired]
+    public Func<StarterChoice, Task<bool>> Save { get; set; } = null!;
+
+    private List<SubCategory> Existing => OwnAssets.Where(asset => asset.AssetType == schedule.AssetType).ToList();
+
+    private int SelectedCount => rows.Count(row => row.IsSelected);
+
+    protected override void OnInitialized() => ChooseSchedule(StarterSchedule.Home.AssetType);
+
+    private void ChooseSchedule(AssetType type)
+    {
+        schedule = StarterSchedule.All.First(item => item.AssetType == type);
+        input.Name = schedule.AssetName;
+        ChooseAsset(Existing.FirstOrDefault()?.Id);
+    }
+
+    private void ChooseAsset(Guid? id)
+    {
+        assetId = id;
+        error = null;
+        var planned = OwnAssets.FirstOrDefault(asset => asset.Id == id)?.LogEntries
+            .Where(entry => entry.IsTask && !entry.IsCompleted)
+            .Select(entry => entry.Title)
+            .ToHashSet(StringComparer.CurrentCultureIgnoreCase) ?? [];
+        rows = schedule.Tasks
+            .Where(task => !planned.Contains(task.Title))
+            .Select(task => new Row(task, task.FirstDate(today)))
+            .ToList();
+    }
+
+    private async Task Submit()
+    {
+        var selected = rows.Where(row => row.IsSelected).ToList();
+        if (selected.Any(row => row.Date is null))
+        {
+            error = "Välj ett första datum för varje vald uppgift.";
+            return;
+        }
+
+        var saved = await Save(new StarterChoice(schedule, assetId, input.Name!.Trim(),
+            selected.Select(row => row.Task.ToEntry(row.Date!.Value)).ToList()));
+        if (saved)
+        {
+            Dialog.Close();
+        }
+        else
+        {
+            error = "Uppgifterna kunde inte sparas. Kontrollera lagringsutrymmet och försök igen.";
+        }
+    }
+
+    private sealed class Row(StarterTask task, DateOnly firstDate)
+    {
+        public StarterTask Task { get; } = task;
+        public string Interval { get; } = RepeatInterval.Label(task.ToEntry(firstDate));
+        public bool IsSelected { get; set; } = task.IsSelected;
+        public DateOnly? Date { get; set; } = firstDate;
+    }
+
+    private sealed class Input
+    {
+        [Required(ErrorMessage = "Skriv ett namn.")]
+        [StringLength(60, ErrorMessage = "Namnet får vara högst 60 tecken.")]
+        public string? Name { get; set; }
+    }
+}

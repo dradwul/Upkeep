@@ -1,0 +1,119 @@
+@page "/plus"
+@using System.Globalization
+@inject IJSRuntime JS
+
+<PageTitle>Upkeep Plus</PageTitle>
+<HeadContent>
+    <meta name="description" content="En servicebok för huset och bilen, med automatisk backup och mejl när något ska göras." />
+</HeadContent>
+
+<div class="dashboard">
+    <header class="dashboard-header">
+        <Brand />
+        <StilButton Href="./" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost">Till appen</StilButton>
+    </header>
+
+    <main class="dashboard-main plus-page">
+        @if (HasPaid)
+        {
+            <h1>Tack!</h1>
+            <p class="plus-lead">När betalningen har gått igenom kommer kvittot från Stripe till din mejl. Spara det.</p>
+            @if (PlusOffer.DeliveryDate is { } delivery)
+            {
+                <p>Du får ett mejl när Upkeep Plus öppnar, senast @FormatDate(delivery). Blir det inte av får du tillbaka hela beloppet.</p>
+            }
+            <p>Under tiden kan du använda <a href="./">Upkeep</a> som vanligt.</p>
+        }
+        else
+        {
+            <h1>En servicebok för huset och bilen, med automatisk backup</h1>
+            <p class="plus-lead">Upkeep håller reda på vad som ska göras, vad som är gjort och vad det kostade. Appen är gratis och kräver inget konto, men allt ligger bara i din webbläsare.</p>
+
+            <h2>Upkeep Plus lägger till två saker</h2>
+            <dl class="plus-features">
+                <div>
+                    <dt>Automatisk backup</dt>
+                    <dd>Din historik sparas utanför telefonen. Byter du telefon loggar du in och fortsätter.</dd>
+                </div>
+                <div>
+                    <dt>Mejl när det är dags</dt>
+                    <dd>Du får veta att något ska göras även om du inte har öppnat appen.</dd>
+                </div>
+            </dl>
+
+            @if (isOpen)
+            {
+                <section class="plus-offer" aria-labelledby="plus-offer-heading">
+                    <h2 id="plus-offer-heading">Förköp ett år för @PlusOffer.PriceKr kr</h2>
+                    <p><strong>Plus är inte färdigt än.</strong> Du betalar nu och får tillgång senast @FormatDate(PlusOffer.DeliveryDate!.Value). Blir det inte av får du tillbaka hela beloppet.</p>
+                    <ul>
+                        <li>Året räknas från den dag du får tillgång.</li>
+                        <li>Det är ingen prenumeration och förnyas inte automatiskt.</li>
+                        <li>Du har 14 dagars ångerrätt från köpet.</li>
+                    </ul>
+                    @* A plain link, so that the click is counted before the browser leaves the page. *@
+                    <a class="stil-btn stil-btn-primary" href="@PlusOffer.PaymentLink" data-counter="@PlusOffer.CounterUrl" onclick="window.upkeep.count(this.dataset.counter, 'kop-klick', true)">Förköp och betala @PlusOffer.PriceKr kr</a>
+                    <p class="field-help">Du betalar hos Stripe. Upkeep ser aldrig ditt kortnummer.</p>
+                </section>
+            }
+            else
+            {
+                <section class="plus-offer">
+                    <p>Upkeep Plus går inte att köpa just nu. Appen fungerar som vanligt utan.</p>
+                    <StilButton Href="./">Öppna Upkeep</StilButton>
+                </section>
+            }
+        }
+
+        @if (hasSeller)
+        {
+            <section class="plus-terms">
+                <h2>Ångra köpet</h2>
+                <p>Du har rätt att ångra köpet inom 14 dagar utan att ange skäl. Du får tillbaka hela beloppet inom 14 dagar från att vi fått ditt meddelande.</p>
+                <p><StilButton Href="@PlusOffer.CancelLink" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline">Ångra köpet här</StilButton></p>
+                <details>
+                    <summary>Ångerblankett om du hellre skriver själv</summary>
+                    <p>Till @PlusOffer.SellerName, @PlusOffer.Address, @PlusOffer.Email:</p>
+                    <p>Jag meddelar härmed att jag frånträder mitt avtal om tjänsten Upkeep Plus.</p>
+                    <p>Beställdes den: …<br />Konsumentens namn: …<br />Konsumentens adress: …<br />Konsumentens underskrift (endast på papper): …<br />Datum: …</p>
+                </details>
+
+                <h2>Säljare</h2>
+                <address>
+                    @PlusOffer.SellerName<br />
+                    Organisationsnummer @PlusOffer.OrganizationNumber<br />
+                    @PlusOffer.Address<br />
+                    @PlusOffer.Phone<br />
+                    <a href="mailto:@PlusOffer.Email">@PlusOffer.Email</a>
+                </address>
+
+                @if (PlusOffer.CounterUrl.Length > 0)
+                {
+                    <h2>Statistik</h2>
+                    <p>Den här sidan räknar besök och klick på köpknappen med tjänsten GoatCounter, utan kakor. Inget ur din servicebok skickas.</p>
+                }
+            </section>
+        }
+    </main>
+</div>
+
+@code {
+    private readonly bool isOpen = PlusOffer.IsOpen(DateOnly.FromDateTime(DateTime.Today));
+    private readonly bool hasSeller = PlusOffer.SellerName.Length > 0 && PlusOffer.CancelLink.Length > 0;
+
+    /// <summary>Stripe sends the buyer to /plus?tack=1 after the payment.</summary>
+    [SupplyParameterFromQuery(Name = "tack")]
+    private string? Thanks { get; set; }
+
+    private bool HasPaid => Thanks == "1";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && isOpen && !HasPaid)
+        {
+            await JS.InvokeVoidAsync("upkeep.count", PlusOffer.CounterUrl, "/plus", false);
+        }
+    }
+
+    private static string FormatDate(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("sv-SE"));
+}

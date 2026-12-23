@@ -1,4 +1,24 @@
 window.upkeep = {
+    // Before Blazor starts, so that every page opens in the chosen theme.
+    applyTheme() {
+        const theme = localStorage.getItem("upkeep-theme") === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.setAttribute("data-stil-theme", theme);
+    },
+    // Counts a page view or an event with GoatCounter, without cookies. Only the Plus page uses it.
+    count(url, name, isEvent) {
+        if (!url || navigator.webdriver) {
+            return;
+        }
+
+        const query = new URLSearchParams({ p: name, e: isEvent, rnd: Math.random().toString(36).slice(2) });
+        const source = new URLSearchParams(location.search).get("utm_source");
+        if (source) {
+            query.set("q", new URLSearchParams({ utm_source: source }).toString());
+        }
+        fetch(`${url}?${query}`, { mode: "no-cors", keepalive: true, credentials: "omit", referrerPolicy: "origin" })
+            .catch(() => { });
+    },
     registerServiceWorkerUpdates() {
         if (!("serviceWorker" in navigator)) {
             return;
