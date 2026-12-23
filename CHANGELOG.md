@@ -8,6 +8,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 - Set the GitHub Pages base path before publishing, so `index.html` matches its hash in the service worker manifest and the offline cache and update prompt can install. The workflow now stops if they differ.
 - Draw icons inline instead of loading Lucide from a CDN, so they work offline and the theme button switches between moon and sun.
+- Serve the font from the app as a 23 kB Latin file instead of loading 5.5 MB from a CDN, so it works offline.
 
 ### Removed
 

@@ -1,4 +1,12 @@
-@import url('https://fonts.cdnfonts.com/css/shippori-antique-b1');
+/* Shippori Antique B1, Latin characters only, from Google Fonts. Copyright the Shippori
+   Antique Project Authors, SIL Open Font License 1.1 (https://openfontlicense.org). */
+@font-face {
+    font-family: 'Shippori Antique B1';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/shippori-antique-b1-latin.woff2') format('woff2');
+}
 
 :root {
     color-scheme: light;
