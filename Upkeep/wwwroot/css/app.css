@@ -468,14 +468,14 @@ body {
 }
 
 .search-result-copy span,
-.search-result time,
+.search-result-date,
 .search-result-kind,
 .search-empty {
     color: var(--color-muted);
     font-size: 11px;
 }
 
-.search-result time {
+.search-result-date {
     flex: 0 0 auto;
 }
 

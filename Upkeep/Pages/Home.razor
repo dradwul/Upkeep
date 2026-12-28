@@ -128,9 +128,7 @@
                                                         <strong>@result.Entry.Title</strong>
                                                         <span>@result.SubCategory.PathIn(result.Category)</span>
                                                     </span>
-                                                    <time datetime="@result.Entry.Date.ToString("yyyy-MM-dd")">
-                                                        @result.Entry.Date.ToString("yyyy-MM-dd", SwedishCulture)
-                                                    </time>
+                                                    <span class="search-result-date">@GetSearchDate(result.Entry, today)</span>
                                                 </button>
                                             </li>
                                         }
@@ -1528,8 +1526,26 @@
                         ContainsSearchText(category.Name, query) ||
                         ContainsSearchText(subCategory.NameIn(category), query))
                     .Select(entry => new SearchResult(category, subCategory, entry))))
-            .OrderByDescending(result => result.Entry.Date)
+            .OrderBy(result => IsDone(result.Entry))
+            .ThenBy(result => IsDone(result.Entry) ? DateOnly.MinValue : result.Entry.FollowUpDate ?? DateOnly.MaxValue)
+            .ThenByDescending(result => result.Entry.Date)
             .ToList();
+    }
+
+    /// <summary>When a task is to be done, or when something was done.</summary>
+    private static string GetSearchDate(LogEntry entry, DateOnly today)
+    {
+        if (IsDone(entry))
+        {
+            return Text(entry.Date);
+        }
+
+        return entry.FollowUpDate is not { } due ? "Utan datum"
+            : due < today ? $"Försenad, {Text(due)}"
+            : due == today ? "Ska göras i dag"
+            : $"Ska göras {Text(due)}";
+
+        static string Text(DateOnly date) => date.ToString("d MMM yyyy", SwedishCulture);
     }
 
     private static bool ContainsSearchText(string? value, string query) =>
