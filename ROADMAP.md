@@ -51,6 +51,16 @@ and mark individual steps complete without confusing the task with its history.
 - [x] Keep track of debts both ways, with priority, reminder, and a confirmation
   when they are paid back.
 
+## Phase 2c: Know what is in the ground
+
+- [x] Record a cable or pipe with points measured from two fixed points, depth,
+  and notes, and draw it to scale.
+- [x] Mark the route on photos, and store photos where there is room for them.
+- [x] Include lines and their photos in the backup.
+- [ ] Move the photos of log entries to the same storage, so that they can be
+  larger than 2 MB in total.
+- [ ] Consider showing several lines of a home on one map.
+
 ## Phase 3: Make recurrence dates practical
 
 Address request 4.

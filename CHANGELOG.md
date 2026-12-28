@@ -24,6 +24,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Record cables and pipes in the ground around a home: points measured from two fixed points, a map drawn to scale, depths, and photos to draw on. Backups use format version 5; older backups can still be restored.
 - Add ready-made maintenance schedules for a home or a car, with dates and intervals to adjust.
 - Add a page for Upkeep Plus with advance orders. It stays closed until the details of the sale are filled in.
 - Keep track of debts, both what you owe and what others owe you, with priority, a reminder on the overview and in the calendar file, and a question before a debt is marked as paid.

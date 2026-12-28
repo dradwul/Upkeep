@@ -1,0 +1,166 @@
+@using System.Globalization
+
+@* One line of an asset: open it to see the map, the measurements and the photos. *@
+<article class="line-row">
+    <button class="line-toggle" type="button" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"line-{Line.Id}")" @onclick="Toggle">
+        <strong>@Line.Name</strong>
+        <span>@LineText.Summary(Line)</span>
+    </button>
+    <div class="line-panel" id="@($"line-{Line.Id}")" hidden="@(!isOpen)">
+        @if (isOpen)
+        {
+            <dl class="line-facts">
+                @Fact("Lagd", Line.Date?.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("sv-SE")))
+                @Fact("Rör", Line.Pipe)
+                @Fact("Innehåll", Line.Contents)
+                @Fact("Fast punkt A", Line.FixedPointA)
+                @Fact("Fast punkt B", Line.FixedPointB)
+                @Fact("Mellan A och B", Line.Baseline is { } baseline ? LineText.Meters(baseline) : null)
+            </dl>
+            @if (Line.Notes.Length > 0)
+            {
+                <p class="line-notes">@Line.Notes</p>
+            }
+            @if (Line.Points.Count > 0)
+            {
+                <div class="line-measures">
+                    <LineMap Line="Line" SelectedId="selectedId" />
+                    <div class="line-table-scroll">
+                        <table class="line-table">
+                            <thead>
+                                <tr><th scope="col">Punkt</th><th scope="col">Från A</th><th scope="col">Från B</th><th scope="col">Djup</th></tr>
+                            </thead>
+                            @for (var i = 0; i < Line.Points.Count; i++)
+                            {
+                                var point = Line.Points[i];
+                                var number = i + 1;
+                                <tbody @key="point.Id">
+                                    <tr>
+                                        <th scope="row"><button type="button" class="line-point-button" aria-pressed="@(point.Id == selectedId ? "true" : "false")" aria-label="@($"Visa måtten till punkt {number}")" @onclick="() => selectedId = point.Id == selectedId ? null : point.Id">@number</button></th>
+                                        <td>@(point.DistanceA is { } a ? LineText.Meters(a) : "–")</td>
+                                        <td>@(point.DistanceB is { } b ? LineText.Meters(b) : "–")</td>
+                                        <td>@(point.DepthCm is { } depth ? $"{depth} cm" : "–")</td>
+                                    </tr>
+                                    @if (Describe(point) is { Length: > 0 } description)
+                                    {
+                                        <tr class="line-table-note"><td></td><td colspan="3">@description</td></tr>
+                                    }
+                                </tbody>
+                            }
+                        </table>
+                        <p class="line-help">Mät avståndet från A och från B. Punkten ligger där de möts. Tryck på en punkt för att se den på kartan.</p>
+                    </div>
+                </div>
+            }
+            @if (photosFailed)
+            {
+                <StilAlert Variant="StilVariant.Danger">Fotona kunde inte läsas. Stäng och öppna ledningen för att försöka igen.</StilAlert>
+            }
+            else if (photos is not null)
+            {
+                <div class="line-photos">
+                    @foreach (var photo in Line.Photos)
+                    {
+                        <figure @key="photo.Id">
+                            @if (photos.FirstOrDefault(item => item.Id == photo.Id) is { } content)
+                            {
+                                <button type="button" class="line-photo-button" aria-label="@($"Visa större: {(photo.Caption.Length > 0 ? photo.Caption : "foto")}")" @onclick="() => Enlarge(photo, content)">
+                                    <MarkedPhoto Photo="photo" Content="content" />
+                                </button>
+                            }
+                            else
+                            {
+                                <p class="line-photo-missing">Fotot finns inte på den här enheten.</p>
+                            }
+                            @if (photo.Caption.Length > 0)
+                            {
+                                <figcaption>@photo.Caption</figcaption>
+                            }
+                        </figure>
+                    }
+                </div>
+            }
+            <div class="stil-cluster stil-gap-2">
+                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="() => OnEdit.InvokeAsync(Line)">Ändra</StilButton>
+                <StilButton Size="StilSize.Small" Variant="StilVariant.Danger" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnDelete.InvokeAsync(Line)">Ta bort</StilButton>
+            </div>
+        }
+    </div>
+</article>
+
+@code {
+    private bool isOpen;
+    private bool photosFailed;
+    private Guid? selectedId;
+    private List<StoredPhoto>? photos;
+
+    [Inject]
+    private ILogService LogService { get; set; } = null!;
+
+    [Inject]
+    private IStilDialogService Dialogs { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public BuriedLine Line { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<BuriedLine> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<BuriedLine> OnDelete { get; set; }
+
+    private static RenderFragment Fact(string label, string? value) => @<text>
+        @if (!string.IsNullOrEmpty(value))
+        {
+            <div>
+                <dt>@label</dt>
+                <dd>@value</dd>
+            </div>
+        }
+    </text>;
+
+    private string Describe(LinePoint point)
+    {
+        var placement = LineGeometry.Place(Line.Baseline, point);
+        var parts = new List<string>();
+        if (point.Side != LineSide.Front)
+        {
+            parts.Add(point.Side == LineSide.Behind ? "Bakom linjen A–B" : "På linjen genom A och B");
+        }
+        if (point.Note.Length > 0)
+        {
+            parts.Add(point.Note);
+        }
+        if (LineText.Problem(placement) is { } problem)
+        {
+            parts.Add(problem);
+        }
+        return string.Join(" · ", parts);
+    }
+
+    private async Task Toggle()
+    {
+        isOpen = !isOpen;
+        if (!isOpen || Line.Photos.Count == 0 || (photos is not null && !photosFailed))
+        {
+            return;
+        }
+
+        try
+        {
+            photosFailed = false;
+            photos = await LogService.GetPhotosAsync(Line.Photos.Select(photo => photo.Id));
+        }
+        catch (JSException)
+        {
+            photosFailed = true;
+        }
+    }
+
+    private Task Enlarge(LinePhoto photo, StoredPhoto content) =>
+        Dialogs.OpenAsync<MarkedPhoto>(photo.Caption.Length > 0 ? photo.Caption : Line.Name, new Dictionary<string, object?>
+        {
+            [nameof(MarkedPhoto.Photo)] = photo,
+            [nameof(MarkedPhoto.Content)] = content
+        }, new StilDialogOptions { Size = StilSize.Large });
+}

@@ -51,6 +51,15 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
         await jsRuntime.InvokeVoidAsync("localStorage.setItem", DebtsStorageKey, serializedData);
     }
 
+    public async Task<List<StoredPhoto>> GetPhotosAsync(IEnumerable<Guid> ids) =>
+        await jsRuntime.InvokeAsync<List<StoredPhoto>>("upkeep.photos.load", ids);
+
+    public async Task SavePhotosAsync(IEnumerable<StoredPhoto> photos) =>
+        await jsRuntime.InvokeVoidAsync("upkeep.photos.save", photos);
+
+    public async Task DeletePhotosAsync(IEnumerable<Guid> ids) =>
+        await jsRuntime.InvokeVoidAsync("upkeep.photos.remove", ids);
+
     private static List<Category> CreateSampleData() =>
     [
         new Category
@@ -248,7 +257,7 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
                 }
             }
 
-            if (source.LogEntries.Count == 0)
+            if (source.LogEntries.Count == 0 && source.Lines.Count == 0)
             {
                 category.SubCategories.Remove(source);
                 changed = true;

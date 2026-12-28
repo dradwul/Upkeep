@@ -1,0 +1,461 @@
+@implements IDisposable
+@inject IJSRuntime JS
+@inject ILogService LogService
+
+@* A new or changed line in the ground: facts, measured points with a map that follows, and photos to draw on. *@
+<NavigationLock ConfirmExternalNavigation="IsDirty" OnBeforeInternalNavigation="ConfirmLeave" />
+
+<EditForm EditContext="editContext" OnValidSubmit="Submit" class="stil-form line-editor">
+    <h1>@(Line is null ? "Ny ledning" : "Ändra ledning")</h1>
+    <p class="line-lead">@AssetName</p>
+
+    <div class="line-fields">
+        <StilTextBox Label="Namn" @bind-Value="draft.Name" Placeholder="Ex. kabelrör till garaget" maxlength="80" autocomplete="off" />
+        <StilSelect TValue="LineType" Label="Typ" @bind-Value="draft.Type" Items="Enum.GetValues<LineType>()" ItemText="LineText.Type" />
+        <div class="stil-field">
+            <label class="stil-label" for="line-date">Lagd (valfritt)</label>
+            <InputDate id="line-date" class="stil-input" @bind-Value="draft.Date" ParsingErrorMessage="Ange ett giltigt datum." />
+            <ValidationMessage For="@(() => draft.Date)" class="stil-field-error" />
+        </div>
+        <StilTextBox Label="Rör (valfritt)" @bind-Value="draft.Pipe" Placeholder="Ex. gult, 50 mm" maxlength="80" autocomplete="off" />
+        <StilTextBox Label="Innehåll (valfritt)" @bind-Value="draft.Contents" Placeholder="Ex. elkabel och dragtråd" maxlength="120" autocomplete="off" />
+    </div>
+
+    <section aria-labelledby="line-measure-heading">
+        <h2 id="line-measure-heading">Mått</h2>
+        <p class="line-help">Välj två punkter som inte flyttas, till exempel två hushörn. Stå så att A är till vänster och B till höger. Mät sedan från båda till varje ställe där röret börjar, svänger och slutar. Ser du inte A och B längs hela sträckan? Dela upp den i två ledningar.</p>
+        <div class="line-fields">
+            <StilTextBox Label="Vad är A?" @bind-Value="draft.FixedPointA" Placeholder="Ex. hushörnet vid altanen" maxlength="80" autocomplete="off" />
+            <StilTextBox Label="Vad är B?" @bind-Value="draft.FixedPointB" Placeholder="Ex. hushörnet vid garaget" maxlength="80" autocomplete="off" />
+            <div class="stil-field">
+                <label class="stil-label" for="line-baseline">Mellan A och B (m)</label>
+                <InputNumber id="line-baseline" class="stil-input" @bind-Value="draft.Baseline" min="0.1" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv avståndet med siffror." />
+                <ValidationMessage For="@(() => draft.Baseline)" class="stil-field-error" />
+            </div>
+        </div>
+
+        <div class="line-measures">
+            <div class="line-map-sticky">
+                @if (draft.Baseline is > 0)
+                {
+                    <LineMap Line="draft" SelectedId="selectedId" />
+                }
+                else
+                {
+                    <p class="line-map-empty">Kartan ritas när du har fyllt i avståndet mellan A och B.</p>
+                }
+            </div>
+            <div>
+                <ol class="line-points">
+                    @for (var i = 0; i < draft.Points.Count; i++)
+                    {
+                        var index = i;
+                        var point = draft.Points[i];
+                        var number = i + 1;
+                        <li @key="point.Id" @onfocusin="() => selectedId = point.Id">
+                            <div class="line-point-heading">
+                                <strong>Punkt @number</strong>
+                                <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="index == 0" aria-label="@($"Flytta punkt {number} uppåt")" OnClick="() => MovePoint(index, -1)"><Icon Name="arrow-up" /></StilButton>
+                                <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="index == draft.Points.Count - 1" aria-label="@($"Flytta punkt {number} nedåt")" OnClick="() => MovePoint(index, 1)"><Icon Name="arrow-down" /></StilButton>
+                                <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" aria-label="@($"Ta bort punkt {number}")" OnClick="() => RemovePoint(point)"><Icon Name="trash-2" /></StilButton>
+                            </div>
+                            <div class="line-point-fields">
+                                <div class="stil-field">
+                                    <label class="stil-label" for="@($"a-{point.Id}")">Från A (m)</label>
+                                    <InputNumber id="@($"a-{point.Id}")" class="stil-input" @bind-Value="point.DistanceA" min="0" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv med siffror." />
+                                </div>
+                                <div class="stil-field">
+                                    <label class="stil-label" for="@($"b-{point.Id}")">Från B (m)</label>
+                                    <InputNumber id="@($"b-{point.Id}")" class="stil-input" @bind-Value="point.DistanceB" min="0" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv med siffror." />
+                                </div>
+                                <div class="stil-field">
+                                    <label class="stil-label" for="@($"depth-{point.Id}")">Djup (cm)</label>
+                                    <InputNumber id="@($"depth-{point.Id}")" class="stil-input" @bind-Value="point.DepthCm" min="0" max="1000" step="1" inputmode="numeric" ParsingErrorMessage="Skriv hela centimeter." />
+                                </div>
+                                <div class="stil-field">
+                                    <label class="stil-label" for="@($"side-{point.Id}")">Sida om A–B</label>
+                                    <InputSelect id="@($"side-{point.Id}")" class="stil-select" @bind-Value="point.Side">
+                                        @foreach (var side in Enum.GetValues<LineSide>())
+                                        {
+                                            <option value="@side">@LineText.Side(side)</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                                <div class="stil-field line-point-note">
+                                    <label class="stil-label" for="@($"note-{point.Id}")">Anteckning (valfritt)</label>
+                                    <InputText id="@($"note-{point.Id}")" class="stil-input" @bind-Value="point.Note" placeholder="Ex. svänger vid häcken" maxlength="120" autocomplete="off" />
+                                </div>
+                            </div>
+                            @if (LineText.Problem(LineGeometry.Place(draft.Baseline, point)) is { } problem)
+                            {
+                                <p class="line-problem" role="status">@problem</p>
+                            }
+                        </li>
+                    }
+                </ol>
+                @if (draft.Points.Count < BuriedLine.MaxPoints)
+                {
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="AddPoint"><Icon Name="plus" /> Lägg till punkt</StilButton>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section aria-labelledby="line-photo-heading">
+        <h2 id="line-photo-heading">Foton</h2>
+        <p class="line-help">Rita ut var röret går med pilar, linjer och text. Upp till @BuriedLine.MaxPhotos foton. De skalas ned, så spara originalen också.</p>
+        <div class="line-photo-list">
+            @foreach (var photo in photos)
+            {
+                <div class="line-photo-edit" @key="photo.Key">
+                    @if (photo.DataUrl is null)
+                    {
+                        <p class="line-photo-missing">@(photosFailed ? "Fotot kunde inte läsas just nu. Det ligger kvar om du sparar." : "Fotot finns inte på den här enheten.")</p>
+                    }
+                    else if (photo.IsOpen)
+                    {
+                        <div class="line-annotator" style="--photo-ratio: calc(@photo.Width / @photo.Height)">
+                            <StilImageAnnotator Source="@photo.DataUrl" AllowCrop="false" Label="Rita på fotot" @bind-Value="photo.Marks" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="marked-photo" style="aspect-ratio: @photo.Width / @photo.Height; --photo-ratio: calc(@photo.Width / @photo.Height)">
+                            <img src="@photo.DataUrl" alt="@(photo.Caption.Length > 0 ? photo.Caption : "Foto av ledningen")" />
+                            @((MarkupString)(photo.Marks?.ToSvg() ?? string.Empty))
+                        </div>
+                    }
+                    <div class="stil-field">
+                        <label class="stil-label" for="@($"caption-{photo.Key}")">Vad visar fotot? (valfritt)</label>
+                        <InputText id="@($"caption-{photo.Key}")" class="stil-input" @bind-Value="photo.Caption" placeholder="Ex. från altanen mot garaget" maxlength="120" autocomplete="off" />
+                    </div>
+                    <div class="stil-cluster stil-gap-2">
+                        @if (photo.DataUrl is not null)
+                        {
+                            <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="() => photo.IsOpen = !photo.IsOpen">@(photo.IsOpen ? "Klar med ritningen" : "Rita på fotot")</StilButton>
+                        }
+                        <StilButton Size="StilSize.Small" Variant="StilVariant.Danger" Appearance="StilButtonAppearance.Ghost" OnClick="() => RemovePhoto(photo)">Ta bort fotot</StilButton>
+                    </div>
+                </div>
+            }
+        </div>
+        @if (photos.Count < BuriedLine.MaxPhotos)
+        {
+            <div class="stil-field">
+                <label class="stil-label" for="line-photo-input">Lägg till foton</label>
+                <InputFile @key="photoInputs" id="line-photo-input" class="stil-input" multiple accept="image/jpeg,image/png,image/webp" disabled="@isReadingPhotos" OnChange="AddPhotos" />
+            </div>
+        }
+        <div role="status">
+            @if (isReadingPhotos)
+            {
+                <p class="line-help">Läser in foton…</p>
+            }
+        </div>
+        @if (photoError is not null)
+        {
+            <StilAlert Variant="StilVariant.Danger">@photoError</StilAlert>
+        }
+    </section>
+
+    <StilTextArea Label="Anteckningar (valfritt)" @bind-Value="draft.Notes" Placeholder="Ex. varningsband ligger 20 cm ovanför röret" maxlength="1000" />
+
+    @if (saveError is not null)
+    {
+        <StilAlert Variant="StilVariant.Danger">@saveError</StilAlert>
+    }
+    <div class="modal-actions">
+        <StilButton Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnClose.InvokeAsync()">Avbryt</StilButton>
+        <StilButton Type="submit" Loading="isSaving" Disabled="isReadingPhotos">Spara</StilButton>
+    </div>
+</EditForm>
+
+@code {
+    private const long MaxFileSize = 25 * 1024 * 1024;
+    private static readonly HashSet<string> PhotoTypes = ["image/jpeg", "image/png", "image/webp"];
+    private readonly BuriedLine draft = new();
+    private readonly List<PhotoEdit> photos = [];
+    private EditContext editContext = null!;
+    private ValidationMessageStore messages = null!;
+    private Guid? selectedId;
+    private int photoInputs;
+    private bool isChanged;
+    private bool isSaved;
+    private bool isSaving;
+    private bool isReadingPhotos;
+    private bool photosFailed;
+    private string? photoError;
+    private string? saveError;
+
+    /// <summary>The line to change, or null for a new one.</summary>
+    [Parameter]
+    public BuriedLine? Line { get; set; }
+
+    [Parameter, EditorRequired]
+    public string AssetName { get; set; } = string.Empty;
+
+    /// <summary>Saves the line with its new images, and returns what went wrong, or null.</summary>
+    [Parameter, EditorRequired]
+    public Func<BuriedLine, List<StoredPhoto>, Task<string?>> Save { get; set; } = null!;
+
+    /// <summary>The user is done, with or without saving.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private bool IsDirty => !isSaved && (isChanged || editContext.IsModified());
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Line is null)
+        {
+            draft.Points.AddRange([new(), new()]);
+        }
+        else
+        {
+            draft.Id = Line.Id;
+            draft.Name = Line.Name;
+            draft.Type = Line.Type;
+            draft.Date = Line.Date;
+            draft.Pipe = Line.Pipe;
+            draft.Contents = Line.Contents;
+            draft.Notes = Line.Notes;
+            draft.FixedPointA = Line.FixedPointA;
+            draft.FixedPointB = Line.FixedPointB;
+            draft.Baseline = Line.Baseline;
+            draft.Points.AddRange(Line.Points.Select(point => new LinePoint
+            {
+                Id = point.Id,
+                DistanceA = point.DistanceA,
+                DistanceB = point.DistanceB,
+                Side = point.Side,
+                DepthCm = point.DepthCm,
+                Note = point.Note
+            }));
+        }
+
+        editContext = new EditContext(draft);
+        messages = new ValidationMessageStore(editContext);
+        editContext.OnValidationRequested += Validate;
+
+        if (Line is { Photos.Count: > 0 })
+        {
+            isReadingPhotos = true;
+            List<StoredPhoto> stored = [];
+            try
+            {
+                stored = await LogService.GetPhotosAsync(Line.Photos.Select(photo => photo.Id));
+            }
+            catch (JSException)
+            {
+                photosFailed = true;
+            }
+            photos.AddRange(Line.Photos.Select(photo => new PhotoEdit(photo, stored.FirstOrDefault(item => item.Id == photo.Id))));
+            isReadingPhotos = false;
+        }
+    }
+
+    public void Dispose() => editContext.OnValidationRequested -= Validate;
+
+    private void Validate(object? sender, ValidationRequestedEventArgs args)
+    {
+        messages.Clear();
+        if (string.IsNullOrWhiteSpace(draft.Name))
+        {
+            messages.Add(editContext.Field(nameof(draft.Name)), "Skriv ett namn på ledningen.");
+        }
+    }
+
+    private async Task ConfirmLeave(LocationChangingContext context)
+    {
+        if (IsDirty && !await JS.InvokeAsync<bool>("confirm", "Lämna utan att spara? Det du har ändrat försvinner."))
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    private void AddPoint()
+    {
+        var point = new LinePoint { Side = draft.Points.LastOrDefault()?.Side == LineSide.Behind ? LineSide.Behind : LineSide.Front };
+        draft.Points.Add(point);
+        selectedId = point.Id;
+        isChanged = true;
+    }
+
+    private void MovePoint(int index, int step)
+    {
+        (draft.Points[index], draft.Points[index + step]) = (draft.Points[index + step], draft.Points[index]);
+        isChanged = true;
+    }
+
+    private void RemovePoint(LinePoint point)
+    {
+        draft.Points.Remove(point);
+        isChanged = true;
+    }
+
+    private void RemovePhoto(PhotoEdit photo)
+    {
+        photos.Remove(photo);
+        photoError = null;
+        isChanged = true;
+    }
+
+    private async Task AddPhotos(InputFileChangeEventArgs args)
+    {
+        photoError = null;
+        if (args.FileCount > BuriedLine.MaxPhotos - photos.Count)
+        {
+            photoError = $"En ledning kan ha högst {BuriedLine.MaxPhotos} foton.";
+            photoInputs++;
+            return;
+        }
+
+        isReadingPhotos = true;
+        foreach (var file in args.GetMultipleFiles(BuriedLine.MaxPhotos))
+        {
+            if (!PhotoTypes.Contains(file.ContentType) || file.Size > MaxFileSize)
+            {
+                photoError = $"{file.Name} lades inte till. Välj en JPEG-, PNG- eller WebP-bild under 25 MB.";
+                continue;
+            }
+
+            try
+            {
+                await using var stream = file.OpenReadStream(MaxFileSize);
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
+                var image = await JS.InvokeAsync<PreparedPhoto>("upkeep.preparePhoto", buffer.ToArray(), file.ContentType, 1600, 0.8);
+                if (image.DataUrl.Length > StoredPhoto.MaxImageLength)
+                {
+                    image = await JS.InvokeAsync<PreparedPhoto>("upkeep.preparePhoto", buffer.ToArray(), file.ContentType, 1280, 0.6);
+                }
+                if (!image.DataUrl.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal) || image.DataUrl.Length > StoredPhoto.MaxImageLength)
+                {
+                    photoError = $"{file.Name} kunde inte minskas till en lagom storlek.";
+                    continue;
+                }
+
+                photos.Add(new PhotoEdit(image));
+                isChanged = true;
+                StateHasChanged();
+            }
+            catch (Exception exception) when (exception is IOException or JSException)
+            {
+                photoError = $"{file.Name} kunde inte läsas. Försök med en annan bild.";
+            }
+        }
+        isReadingPhotos = false;
+        // A new input, so that the same file can be chosen again.
+        photoInputs++;
+    }
+
+    private async Task Submit()
+    {
+        saveError = null;
+        var added = new List<StoredPhoto>();
+        var line = new BuriedLine
+        {
+            Id = draft.Id,
+            Name = draft.Name.Trim(),
+            Type = draft.Type,
+            Date = draft.Date,
+            Pipe = draft.Pipe?.Trim() ?? string.Empty,
+            Contents = draft.Contents?.Trim() ?? string.Empty,
+            Notes = draft.Notes?.Trim() ?? string.Empty,
+            FixedPointA = draft.FixedPointA?.Trim() ?? string.Empty,
+            FixedPointB = draft.FixedPointB?.Trim() ?? string.Empty,
+            Baseline = draft.Baseline,
+            Points = draft.Points.Where(point => !point.IsEmpty).ToList()
+        };
+        foreach (var point in line.Points)
+        {
+            point.Note = point.Note?.Trim() ?? string.Empty;
+        }
+
+        foreach (var photo in photos)
+        {
+            var saved = new LinePhoto
+            {
+                Id = photo.StoredId ?? Guid.NewGuid(),
+                Caption = photo.Caption?.Trim() ?? string.Empty,
+                Width = photo.Width,
+                Height = photo.Height,
+                Length = photo.Length
+            };
+            if (photo.StoredId is null)
+            {
+                var content = new StoredPhoto { Id = saved.Id, DataUrl = photo.DataUrl!, Marks = photo.Marks?.ToJson() };
+                if (content.Marks?.Length > StoredPhoto.MaxMarksLength)
+                {
+                    saveError = "Det är för mycket ritat på ett av fotona. Ta bort några streck och försök igen.";
+                    return;
+                }
+                saved.Length = content.Length;
+                added.Add(content);
+            }
+            line.Photos.Add(saved);
+        }
+
+        isSaving = true;
+        saveError = await Save(line, added);
+        isSaving = false;
+        if (saveError is null)
+        {
+            isSaved = true;
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    private sealed record PreparedPhoto(string DataUrl, int Width, int Height);
+
+    private sealed class PhotoEdit
+    {
+        private StilDrawing? marks;
+
+        public PhotoEdit(PreparedPhoto image)
+        {
+            (DataUrl, Width, Height) = image;
+        }
+
+        public PhotoEdit(LinePhoto photo, StoredPhoto? content)
+        {
+            StoredId = photo.Id;
+            Caption = photo.Caption;
+            Width = photo.Width;
+            Height = photo.Height;
+            Length = photo.Length;
+            DataUrl = content?.DataUrl;
+            marks = MarkedPhoto.Read(content?.Marks);
+        }
+
+        public Guid Key { get; } = Guid.NewGuid();
+
+        /// <summary>The stored image, or null when it is new or has new marks.</summary>
+        public Guid? StoredId { get; private set; }
+
+        public string? DataUrl { get; }
+
+        public int Width { get; }
+
+        public int Height { get; }
+
+        public int Length { get; }
+
+        public string Caption { get; set; } = string.Empty;
+
+        public bool IsOpen { get; set; }
+
+        public StilDrawing? Marks
+        {
+            get => marks;
+            set
+            {
+                if (!ReferenceEquals(marks, value))
+                {
+                    marks = value;
+                    StoredId = null;
+                }
+            }
+        }
+    }
+}

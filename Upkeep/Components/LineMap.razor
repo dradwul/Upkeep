@@ -1,0 +1,105 @@
+@using System.Globalization
+
+@* The line drawn to scale from its measurements, with the fixed points A and B. *@
+@if (Line.Baseline is > 0)
+{
+    <svg class="line-map" viewBox="0 0 @N(Width) @N(height)" role="img" aria-label="@Description">
+        <g class="line-map-base">
+            <line x1="@X(0)" y1="@Y(0)" x2="@X(baseline)" y2="@Y(0)" />
+        </g>
+        @for (var i = 1; i < placed.Count; i++)
+        {
+            var (from, to) = (placed[i - 1], placed[i]);
+            <line class="line-map-run" x1="@X(from.Position.X)" y1="@Y(from.Position.Y)" x2="@X(to.Position.X)" y2="@Y(to.Position.Y)"
+                  stroke-dasharray="@(to.Index - from.Index > 1 ? "6 6" : null)" />
+        }
+        @foreach (var item in placed.Where(item => item.Point.Id == SelectedId))
+        {
+            <g class="line-map-measure">
+                <line x1="@X(0)" y1="@Y(0)" x2="@X(item.Position.X)" y2="@Y(item.Position.Y)" />
+                <line x1="@X(baseline)" y1="@Y(0)" x2="@X(item.Position.X)" y2="@Y(item.Position.Y)" />
+                <text x="@X(item.Position.X / 2)" y="@Y(item.Position.Y / 2, -11)">@LineText.Meters(item.Point.DistanceA!.Value)</text>
+                <text x="@X((item.Position.X + baseline) / 2)" y="@Y(item.Position.Y / 2, 13)">@LineText.Meters(item.Point.DistanceB!.Value)</text>
+            </g>
+        }
+        <g class="line-map-fixed">
+            <rect x="@X(0, -9)" y="@Y(0, -9)" width="18" height="18" rx="3" />
+            <text x="@X(0)" y="@Y(0)">A</text>
+            <rect x="@X(baseline, -9)" y="@Y(0, -9)" width="18" height="18" rx="3" />
+            <text x="@X(baseline)" y="@Y(0)">B</text>
+        </g>
+        @foreach (var item in placed)
+        {
+            <g @key="item.Point.Id" class="line-map-point @(item.Point.Id == SelectedId ? "is-selected" : "")">
+                <circle cx="@X(item.Position.X)" cy="@Y(item.Position.Y)" r="9" />
+                <text x="@X(item.Position.X)" y="@Y(item.Position.Y)">@(item.Index + 1)</text>
+            </g>
+        }
+        <g class="line-map-scale">
+            <path d="M@(N(Padding)) @(N(height - 16)) v6 h@(N(scaleMeters * scale)) v-6" />
+            <text x="@N(Padding + scaleMeters * scale + 6)" y="@N(height - 10)">@LineText.Meters((decimal)scaleMeters)</text>
+        </g>
+    </svg>
+}
+
+@code {
+    private const double Width = 360;
+    private const double MaxHeight = 400;
+    private const double Padding = 24;
+    private const double ScaleRoom = 24;
+    private static readonly double[] ScaleSteps = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+    private readonly List<(int Index, LinePoint Point, LinePosition Position)> placed = [];
+    private double baseline;
+    private double scale;
+    private double scaleMeters;
+    private double height;
+    private double left;
+    private double top;
+
+    [Parameter, EditorRequired]
+    public BuriedLine Line { get; set; } = null!;
+
+    /// <summary>The point whose distances to A and B are drawn.</summary>
+    [Parameter]
+    public Guid? SelectedId { get; set; }
+
+    private string Description => $"Karta över {(Line.Name.Length > 0 ? Line.Name : "ledningen")} med {placed.Count} av {Line.Points.Count} punkter utritade från A och B.";
+
+    protected override void OnParametersSet()
+    {
+        placed.Clear();
+        if (Line.Baseline is not > 0)
+        {
+            return;
+        }
+
+        baseline = (double)Line.Baseline.Value;
+        for (var i = 0; i < Line.Points.Count; i++)
+        {
+            if (LineGeometry.Place(Line.Baseline, Line.Points[i]).Position is { } position)
+            {
+                placed.Add((i, Line.Points[i], position));
+            }
+        }
+
+        var xs = placed.Select(item => item.Position.X).Append(0).Append(baseline).ToList();
+        var ys = placed.Select(item => item.Position.Y).Append(0).ToList();
+        var (spanX, spanY) = (xs.Max() - xs.Min(), ys.Max() - ys.Min());
+        scale = (Width - 2 * Padding) / spanX;
+        if (spanY > 0)
+        {
+            scale = Math.Min(scale, (MaxHeight - 2 * Padding - ScaleRoom) / spanY);
+        }
+
+        height = spanY * scale + 2 * Padding + ScaleRoom;
+        left = (Width - spanX * scale) / 2 - xs.Min() * scale;
+        top = Padding - ys.Min() * scale;
+        scaleMeters = ScaleSteps.LastOrDefault(step => step * scale <= Width / 3, ScaleSteps[0]);
+    }
+
+    private string X(double meters, double offset = 0) => N(left + meters * scale + offset);
+
+    private string Y(double meters, double offset = 0) => N(top + meters * scale + offset);
+
+    private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

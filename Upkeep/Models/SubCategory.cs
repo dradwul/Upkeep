@@ -22,6 +22,9 @@ public sealed class SubCategory
 
     public List<LogEntry> LogEntries { get; set; } = [];
 
+    /// <summary>Cables and pipes in the ground.</summary>
+    public List<BuriedLine> Lines { get; set; } = [];
+
     /// <summary>The asset's name, or the category's for its own tasks.</summary>
     public string NameIn(Category category) => IsGeneral ? category.Name : Name;
 

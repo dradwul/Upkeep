@@ -12,28 +12,31 @@
     <header class="dashboard-header">
         <Brand />
         <div class="stil-cluster stil-gap-2">
-            <StilDropdown Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" AlignEnd="true">
-                <Toggle><Icon Name="ellipsis" /> Verktyg</Toggle>
-                <ChildContent>
-                    <StilDropdownItem OnClick="OpenStarter"><Icon Name="house" /> Färdigt underhållsschema</StilDropdownItem>
-                    <StilDropdownItem OnClick="ExportBackup"><Icon Name="download" /> Exportera backup</StilDropdownItem>
-                    @if (HasLogEntries)
-                    {
-                        <StilDropdownItem OnClick="ExportCsv"><Icon Name="file-spreadsheet" /> Exportera CSV</StilDropdownItem>
-                    }
-                    <StilDropdownItem OnClick="ChooseBackupFile"><Icon Name="upload" /> Återställ backup</StilDropdownItem>
-                    @if (HasScheduledEntries || HasDebtReminders)
-                    {
-                        <StilDropdownItem OnClick="ExportCalendar"><Icon Name="calendar-days" /> Ladda ner kalenderfil</StilDropdownItem>
-                        <p class="menu-help">Importera i kalenderappen. Exportera igen när schemat ändras.</p>
-                    }
-                    @if (HasSampleData)
-                    {
-                        <StilDropdownDivider />
-                        <StilDropdownItem OnClick="ClearSampleData"><Icon Name="trash-2" /> Rensa exempeldata</StilDropdownItem>
-                    }
-                </ChildContent>
-            </StilDropdown>
+            @if (lineAsset is null)
+            {
+                <StilDropdown Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" AlignEnd="true">
+                    <Toggle><Icon Name="ellipsis" /> Verktyg</Toggle>
+                    <ChildContent>
+                        <StilDropdownItem OnClick="OpenStarter"><Icon Name="house" /> Färdigt underhållsschema</StilDropdownItem>
+                        <StilDropdownItem OnClick="ExportBackup"><Icon Name="download" /> Exportera backup</StilDropdownItem>
+                        @if (HasLogEntries)
+                        {
+                            <StilDropdownItem OnClick="ExportCsv"><Icon Name="file-spreadsheet" /> Exportera CSV</StilDropdownItem>
+                        }
+                        <StilDropdownItem OnClick="ChooseBackupFile"><Icon Name="upload" /> Återställ backup</StilDropdownItem>
+                        @if (HasScheduledEntries || HasDebtReminders)
+                        {
+                            <StilDropdownItem OnClick="ExportCalendar"><Icon Name="calendar-days" /> Ladda ner kalenderfil</StilDropdownItem>
+                            <p class="menu-help">Importera i kalenderappen. Exportera igen när schemat ändras.</p>
+                        }
+                        @if (HasSampleData)
+                        {
+                            <StilDropdownDivider />
+                            <StilDropdownItem OnClick="ClearSampleData"><Icon Name="trash-2" /> Rensa exempeldata</StilDropdownItem>
+                        }
+                    </ChildContent>
+                </StilDropdown>
+            }
             <InputFile id="backup-file" class="visually-hidden" tabindex="-1" aria-hidden="true" OnChange="ImportBackup" accept=".json,application/json" />
             <StilButton IconOnly="true" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="ToggleTheme" aria-label="Växla färgtema">
                 <Icon Name="@(isDarkMode ? "sun" : "moon")" />
@@ -282,6 +285,10 @@
                 </aside>
             </div>
         }
+        else if (lineAsset is { } asset)
+        {
+            <LineEditor @key="LineId" Line="editedLine" AssetName="@asset.PathIn(selectedCategory)" Save="(line, added) => SaveLine(asset, line, added)" OnClose="CloseLine" />
+        }
         else
         {
             <section class="details-section" aria-labelledby="details-heading">
@@ -391,7 +398,7 @@
                                             <h3>@(subCategory.IsGeneral ? (selectedCategory.Assets.Any() ? "Utan tillgång" : "Uppgifter") : subCategory.Name)</h3>
                                             <p>@(subCategory.IsGeneral ? "" : $"{GetAssetTypeLabel(subCategory.AssetType)} · ")@(subCategory.LogEntries.Count == 0
                                                 ? "Inga händelser"
-                                                : $"{subCategory.LogEntries.Count} {(subCategory.LogEntries.Count == 1 ? "händelse" : "händelser")}")</p>
+                                                : $"{subCategory.LogEntries.Count} {(subCategory.LogEntries.Count == 1 ? "händelse" : "händelser")}")@(subCategory.Lines.Count == 0 ? "" : $" · {DescribeLines(subCategory.Lines.Count)}")</p>
                                         </div>
                                         <button class="text-button add-log-button" type="button" @onclick="() => OpenAddLogEntry(subCategory)">Ny händelse</button>
                                         @if (!subCategory.IsGeneral)
@@ -415,6 +422,22 @@
                                                 </div>
                                             }
                                         </dl>
+                                    }
+                                    @if (CanHaveLines(subCategory))
+                                    {
+                                        <section class="asset-lines" aria-label="Ledningar för @subCategory.Name">
+                                            <div class="asset-lines-heading">
+                                                <h4>Ledningar i marken</h4>
+                                                @if (subCategory.Lines.Count < MaxLinesPerAsset)
+                                                {
+                                                    <button class="text-button" type="button" @onclick="() => OpenLine(subCategory, null)">Ny ledning</button>
+                                                }
+                                            </div>
+                                            @foreach (var line in subCategory.Lines.OrderBy(line => line.Name, StringComparer.CurrentCultureIgnoreCase))
+                                            {
+                                                <LineRow @key="line.Id" Line="line" OnEdit="item => OpenLine(subCategory, item)" OnDelete="item => DeleteLine(subCategory, item)" />
+                                            }
+                                        </section>
                                     }
                                     @if (GetFilteredLogEntries(subCategory).Count > 0)
                                     {
@@ -864,9 +887,11 @@
     private static readonly CultureInfo SwedishCulture = CultureInfo.GetCultureInfo("sv-SE");
     private static readonly JsonSerializerOptions BackupJsonOptions = new(JsonSerializerDefaults.Web)
     {
-        WriteIndented = true
+        WriteIndented = true,
+        // The file is never part of a page, and photos are much smaller without escaped characters.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
-    private const long MaxBackupSize = 5 * 1024 * 1024;
+    private const long MaxBackupSize = 60 * 1024 * 1024;
     private const int MaxCategoryDetails = 30;
     private const int MaxInstructionsPerEntry = 50;
     private const int MaxInstructionTextLength = 300;
@@ -987,6 +1012,7 @@
         if (!isLoading)
         {
             selectedCategory = categories.FirstOrDefault(category => category.Id == CategoryId);
+            SelectLine();
         }
     }
 
@@ -1666,6 +1692,10 @@
                                 ContainsSearchText(GetAssetDetailLabel(detail.Type), query) ||
                                 ContainsSearchText(detail.Value, query))
                             .Select(detail => $"{asset.Name} · {GetAssetDetailLabel(detail.Type)}: {detail.Value}")))
+                    .Concat(category.SubCategories
+                        .SelectMany(asset => asset.Lines
+                            .Where(line => GetLineTexts(line).Any(text => ContainsSearchText(text, query)))
+                            .Select(line => $"{asset.Name} · Ledning: {line.Name}")))
                     .ToList();
                 var categoryNameMatches = ContainsSearchText(category.Name, query);
                 return (Category: category, MatchingDetails: matchingDetails, CategoryNameMatches: categoryNameMatches);
@@ -1834,9 +1864,10 @@
         var logEntryCount = category.SubCategories.Sum(subCategory => subCategory.LogEntries.Count);
         var detailCount = category.Details.Count +
             category.SubCategories.Sum(subCategory => subCategory.Details.Count);
+        var lines = GetLines(category).ToList();
         var confirmed = await JS.InvokeAsync<bool>(
             "confirm",
-            $"Ta bort kategorin ”{category.Name}” och all tillhörande data ({subCategoryCount} tillgångar, {logEntryCount} händelser och {detailCount} uppgifter)? Detta går inte att ångra.");
+            $"Ta bort kategorin ”{category.Name}” och all tillhörande data ({subCategoryCount} tillgångar, {logEntryCount} händelser{(lines.Count == 0 ? "" : $", {DescribeLines(lines.Count)}")} och {detailCount} uppgifter)? Detta går inte att ångra.");
         if (!confirmed)
         {
             return;
@@ -1849,6 +1880,7 @@
         }
         selectedCostYear = GetMostRecentCostYear(categories);
         await LogService.SaveCategoriesAsync(categories);
+        await DeletePhotos(GetPhotoIds(lines));
     }
 
     private void OpenAddSubCategory()
@@ -2321,7 +2353,7 @@
                     .Select(item => (item.Parent, item.Source))
                     .Distinct())
                 {
-                    if (source.IsSampleData == true && source.LogEntries.Count == 0)
+                    if (source.IsSampleData == true && source.LogEntries.Count == 0 && source.Lines.Count == 0)
                     {
                         parent.SubCategories.Remove(source);
                         removedSampleSubCategories.Add((parent, source));
@@ -2503,7 +2535,7 @@
         }
 
         var confirmed = await JS.InvokeAsync<bool>("confirm",
-            $"Ta bort tillgången ”{subCategory.Name}” och dess {subCategory.LogEntries.Count} händelser?");
+            $"Ta bort tillgången ”{subCategory.Name}” och dess {subCategory.LogEntries.Count} händelser{(subCategory.Lines.Count == 0 ? "" : $" och {DescribeLines(subCategory.Lines.Count)}")}?");
         if (!confirmed)
         {
             return;
@@ -2512,6 +2544,7 @@
         category.SubCategories.Remove(subCategory);
         ClearSampleCategoryMarkerIfNeeded(category);
         await LogService.SaveCategoriesAsync(categories);
+        await DeletePhotos(GetPhotoIds(subCategory.Lines));
     }
 
     private static void ClearSampleCategoryMarkerIfNeeded(Category category)
@@ -2530,11 +2563,20 @@
         SetBackupMessage(null);
         try
         {
-            var backup = new LogBackup { Categories = categories, Debts = debts };
+            var backup = new LogBackup { Categories = categories, Debts = debts, LinePhotos = [] };
+            var photoIds = GetPhotoIds(categories.SelectMany(GetLines)).ToList();
+            foreach (var id in photoIds)
+            {
+                // One at a time, since all of them together can be a large message.
+                backup.LinePhotos.AddRange(await LogService.GetPhotosAsync([id]));
+            }
             var json = JsonSerializer.Serialize(backup, BackupJsonOptions);
             var filename = $"upkeep-backup-{DateTime.Now:yyyy-MM-dd}.json";
             await JS.InvokeVoidAsync("upkeep.downloadFile", filename, json);
-            SetBackupMessage("Säkerhetskopian laddades ner.");
+            var missing = photoIds.Count - backup.LinePhotos.Count;
+            SetBackupMessage(missing == 0
+                ? "Säkerhetskopian laddades ner."
+                : $"Säkerhetskopian laddades ner, men utan {(missing == 1 ? "ett foto" : $"{missing} foton")} som inte finns på den här enheten.", missing > 0);
         }
         catch (JSException)
         {
@@ -2775,6 +2817,8 @@
     private async Task ImportBackup(InputFileChangeEventArgs args)
     {
         SetBackupMessage(null);
+        List<StoredPhoto> restoredPhotos = [];
+        var isRestored = false;
         try
         {
             var file = args.File;
@@ -2788,15 +2832,17 @@
             var confirmed = await JS.InvokeAsync<bool>(
                 "confirm",
                 backup.Debts is null
-                    ? "Återställa säkerhetskopian? Nuvarande kategorier och händelser ersätts helt. Skulderna ligger kvar, eftersom kopian inte har några."
-                    : "Återställa säkerhetskopian? Nuvarande kategorier, händelser och skulder ersätts helt.");
+                    ? "Återställa säkerhetskopian? Nuvarande kategorier, händelser och ledningar ersätts helt. Skulderna ligger kvar, eftersom kopian inte har några."
+                    : "Återställa säkerhetskopian? Nuvarande kategorier, händelser, ledningar och skulder ersätts helt.");
             if (!confirmed)
             {
                 SetBackupMessage("Återställningen avbröts.");
                 return;
             }
 
-            await LogService.SaveCategoriesAsync(backup!.Categories);
+            restoredPhotos = PrepareRestoredPhotos(backup);
+            await LogService.SavePhotosAsync(restoredPhotos);
+            await LogService.SaveCategoriesAsync(backup.Categories);
             if (backup.Debts is not null && !await SaveDebts(backup.Debts))
             {
                 // Both or neither: the restored categories take no more room than the ones they replaced if they are put back.
@@ -2804,7 +2850,10 @@
                 SetBackupMessage("Säkerhetskopian fick inte plats och återställdes inte.", true);
                 return;
             }
+            isRestored = true;
+            var replacedPhotoIds = GetPhotoIds(categories.SelectMany(GetLines)).ToList();
             categories = backup.Categories;
+            await DeletePhotos(replacedPhotoIds.Except(GetPhotoIds(categories.SelectMany(GetLines))));
             selectedCostYear = GetMostRecentCostYear(categories);
             completedTask = null;
             ShowCategory(null);
@@ -2820,7 +2869,7 @@
         }
         catch (IOException)
         {
-            SetBackupMessage("Filen är för stor eller kunde inte läsas. Maxstorlek är 5 MB.", true);
+            SetBackupMessage("Filen är för stor eller kunde inte läsas. Maxstorlek är 60 MB.", true);
         }
         catch (JSException)
         {
@@ -2828,6 +2877,10 @@
         }
         finally
         {
+            if (!isRestored)
+            {
+                await DeletePhotos(restoredPhotos.Select(photo => photo.Id));
+            }
             await JS.InvokeVoidAsync("upkeep.clearFileInput", "backup-file");
         }
     }
@@ -2996,6 +3049,7 @@
             }
         }
 
+        ValidateLines(backup);
         if (subCategoryCount > 2000 || logEntryCount > 20000)
         {
             throw new InvalidDataException("Säkerhetskopian innehåller för många underkategorier eller händelser.");
@@ -3025,7 +3079,7 @@
                 }
             }
             category.SubCategories.RemoveAll(subCategory =>
-                (subCategory.IsSampleData == true || subCategory.IsGeneral) && subCategory.LogEntries.Count == 0);
+                (subCategory.IsSampleData == true || subCategory.IsGeneral) && subCategory.LogEntries.Count == 0 && subCategory.Lines.Count == 0);
             if (category.IsSampleData && category.SubCategories.Any(subCategory => subCategory.IsSampleData != true))
             {
                 category.IsSampleData = false;
