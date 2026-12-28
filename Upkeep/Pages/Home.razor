@@ -74,11 +74,16 @@
                 </div>
                 @if (categories.Count > 0)
                 {
-                    <section class="log-search" aria-label="Sök i kategorier och loggbok">
+                    <StilButton class="search-toggle" IconOnly="true" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="ToggleSearch"
+                                aria-label="Sök" aria-expanded="@(isSearchOpen ? "true" : "false")" aria-controls="log-search">
+                        <Icon Name="@(isSearchOpen ? "x" : "search")" />
+                    </StilButton>
+                    <section id="log-search" class="log-search @(isSearchOpen ? "is-open" : "")" aria-label="Sök i kategorier och loggbok">
                         <div class="search-box">
                             <Icon Name="search" />
                             <label class="visually-hidden" for="log-search-input">Sök i kategorier och loggbok</label>
                             <input id="log-search-input"
+                                   @ref="searchInput"
                                    type="search"
                                    @bind="searchQuery"
                                    @bind:event="oninput"
@@ -151,16 +156,6 @@
                         </form>
                     }
 
-                    @if (ShowStarterOffer)
-                    {
-                        <div class="starter-offer">
-                            <p><strong>Har du hus eller bil?</strong> Lägg in ett färdigt underhållsschema och ändra det som inte passar.</p>
-                            <div class="stil-cluster stil-gap-2">
-                                <StilButton Size="StilSize.Small" OnClick="OpenStarter">Välj schema</StilButton>
-                                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="DismissStarter">Nej tack</StilButton>
-                            </div>
-                        </div>
-                    }
                     @DebtGroup("Dags att reglera", dueDebts, today)
                     @TaskGroup("Försenat", overdue, today)
                     @TaskGroup("Närmaste 30 dagarna", upcoming, today)
@@ -177,6 +172,17 @@
                     {
                         <div class="empty-state">
                             <p>@(categories.Count > 0 ? "Inget att göra just nu." : "Lägg till en kategori, till exempel Familjen, Resor eller Bilar, för att börja planera.")</p>
+                        </div>
+                    }
+
+                    @if (ShowStarterOffer)
+                    {
+                        <div class="starter-offer">
+                            <p><strong>Har du hus eller bil?</strong> Lägg in ett färdigt underhållsschema och ändra det som inte passar.</p>
+                            <div class="stil-cluster stil-gap-2">
+                                <StilButton Size="StilSize.Small" OnClick="OpenStarter">Välj schema</StilButton>
+                                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="DismissStarter">Nej tack</StilButton>
+                            </div>
                         </div>
                     }
 
@@ -775,6 +781,9 @@
     private List<CategoryDetailInput> categoryDetailInputs = [];
     private int selectedCostYear = DateTime.Today.Year;
     private string searchQuery = string.Empty;
+    private bool isSearchOpen;
+    private bool shouldFocusSearch;
+    private ElementReference searchInput;
     private string eventSubCategoryFilter = string.Empty;
     private string eventDateFrom = string.Empty;
     private string eventDateTo = string.Empty;
@@ -887,6 +896,11 @@
             scrollToTop = false;
             await JS.InvokeVoidAsync("scrollTo", 0, 0);
         }
+        if (shouldFocusSearch)
+        {
+            shouldFocusSearch = false;
+            await searchInput.FocusAsync();
+        }
     }
 
     /// <summary>Opens a category, or the overview when null. It is part of the address, so the browser's back button works.</summary>
@@ -894,6 +908,7 @@
     {
         selectedCategory = category;
         searchQuery = string.Empty;
+        isSearchOpen = false;
         isEventFilterOpen = false;
         ClearEventFilters();
         scrollToTop = true;
@@ -1504,6 +1519,14 @@
             details.Add($"{FormatSwedishNumber(entry.Mileage.Value, "N0")} km");
         }
         return string.Join(" · ", details);
+    }
+
+    // On a phone the search is folded behind a button, so that the tasks come first.
+    private void ToggleSearch()
+    {
+        isSearchOpen = !isSearchOpen;
+        shouldFocusSearch = isSearchOpen;
+        searchQuery = string.Empty;
     }
 
     private List<CategorySearchResult> GetCategorySearchResults()

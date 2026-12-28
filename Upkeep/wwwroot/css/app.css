@@ -539,6 +539,10 @@ body {
     font-size: 14px;
 }
 
+.search-toggle {
+    display: none;
+}
+
 .overview-grid {
     padding-bottom: 48px;
 }
@@ -2201,12 +2205,48 @@ select:focus-visible {
         width: 100%;
     }
 
-    .quick-add {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    .log-search:not(.is-open) {
+        display: none;
     }
 
-    .quick-add > :is(:first-child, :last-child) {
-        grid-column: 1 / -1;
+    .overview-top {
+        padding: 16px 0 12px;
+        align-items: flex-start;
+        gap: 12px 8px;
+    }
+
+    .overview-top > :first-child {
+        flex: 1;
+    }
+
+    .overview-top h1 {
+        font-size: 24px;
+    }
+
+    .search-toggle {
+        display: inline-flex;
+    }
+
+    .quick-add {
+        margin-bottom: 20px;
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .quick-add > :first-child {
+        min-width: 0;
+        flex: 1 1 55%;
+    }
+
+    .quick-add > :is(select, [type="date"]) {
+        min-width: 0;
+        order: 1;
+        flex: 1 1 40%;
+    }
+
+    /* Where and when are asked for once something is written. */
+    .quick-add:has(#quick-title:placeholder-shown) > :is(select, [type="date"]) {
+        display: none;
     }
 
     .dashboard-header,
