@@ -6,6 +6,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Changed
 
+- Make the category page calmer: what remains to be done comes first and can be ticked off there, what is done has a history of its own, and most buttons are gathered in one menu for the category and one for each asset.
 - Show the tasks higher up on phones: adding a task takes one row until something is written, the search opens with a button, and the offer of ready-made schedules comes after the tasks.
 - Simplify the form for tasks and events: what, where, and when come first, common dates and intervals are one tap, and the rest is folded.
 - Use a short form of its own when a task is done, with the day it was done and a suggested next date that can be changed.

@@ -1,6 +1,6 @@
 @using System.Globalization
 
-@* One open task on the overview: tick it off, or open it to see notes, steps and more actions. *@
+@* One open task: tick it off, or open it to see the details and more actions. *@
 <StilListItem class="task-row">
     <Start>
         @* A new key gives a fresh, unticked box if the task could not be saved as done. *@
@@ -9,33 +9,32 @@
     <ChildContent>
         <button class="task-toggle" type="button" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@panelId" @onclick="() => isOpen = !isOpen">
             <span class="stil-list-item-title">@Entry.Title</span>
-            <span class="stil-list-item-description"><Icon Name="@Item.Category.Icon" />@Summary</span>
+            @if (Summary.Length > 0)
+            {
+                <span class="stil-list-item-description">
+                    @if (OnOpenCategory.HasDelegate)
+                    {
+                        <Icon Name="@Item.Category.Icon" />
+                    }
+                    @Summary
+                </span>
+            }
         </button>
         <div class="task-panel" id="@panelId" hidden="@(!isOpen)">
             @if (isOpen)
             {
-                @if (!string.IsNullOrWhiteSpace(Entry.Notes))
-                {
-                    <p>@Entry.Notes</p>
-                }
-                @if (Entry.Instructions.Count > 0)
-                {
-                    <ul class="task-steps" aria-label="Instruktioner">
-                        @foreach (var instruction in Entry.Instructions)
-                        {
-                            <li @key="instruction.Id">
-                                <label class="stil-check">
-                                    <input class="stil-check-input" type="checkbox" checked="@instruction.IsCompleted" @onchange="args => OnStepChange.InvokeAsync((instruction, args))" />
-                                    @instruction.Text
-                                </label>
-                            </li>
-                        }
-                    </ul>
-                }
+                <EntryDetails Entry="Entry" OnStepChange="OnStepChange" />
                 <div class="stil-cluster stil-gap-2">
                     <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="() => OnRegister.InvokeAsync(Item)">Registrera utfört</StilButton>
                     <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnEdit.InvokeAsync(Item)">Ändra</StilButton>
-                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnOpenCategory.InvokeAsync(Item.Category)">Visa @Item.Category.Name</StilButton>
+                    @if (OnOpenCategory.HasDelegate)
+                    {
+                        <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnOpenCategory.InvokeAsync(Item.Category)">Visa @Item.Category.Name</StilButton>
+                    }
+                    @if (OnDelete.HasDelegate)
+                    {
+                        <StilButton Size="StilSize.Small" Variant="StilVariant.Danger" Appearance="StilButtonAppearance.Ghost" OnClick="() => OnDelete.InvokeAsync(Item)">Ta bort</StilButton>
+                    }
                 </div>
             }
         </div>
@@ -79,8 +78,12 @@
     [Parameter]
     public EventCallback<MaintenanceReminder> OnEdit { get; set; }
 
+    /// <summary>Set where tasks of several categories are listed. The category is then shown too.</summary>
     [Parameter]
     public EventCallback<Category> OnOpenCategory { get; set; }
+
+    [Parameter]
+    public EventCallback<MaintenanceReminder> OnDelete { get; set; }
 
     [Parameter]
     public EventCallback<(LogInstruction Instruction, ChangeEventArgs Args)> OnStepChange { get; set; }
@@ -91,7 +94,15 @@
     {
         get
         {
-            var parts = new List<string> { Item.SubCategory.PathIn(Item.Category) };
+            var parts = new List<string>();
+            if (OnOpenCategory.HasDelegate)
+            {
+                parts.Add(Item.SubCategory.PathIn(Item.Category));
+            }
+            else if (!Item.SubCategory.IsGeneral)
+            {
+                parts.Add(Item.SubCategory.Name);
+            }
             if (Entry.RepeatIntervalValue.HasValue)
             {
                 parts.Add(RepeatInterval.Label(Entry).ToLower(SwedishCulture));

@@ -1,0 +1,61 @@
+@using System.Globalization
+
+@* One thing that is done: open it to see the details and more actions. *@
+<StilListItem class="task-row">
+    <ChildContent>
+        <button class="task-toggle" type="button" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"history-{Entry.Id}")" @onclick="() => isOpen = !isOpen">
+            <span class="stil-list-item-title">@Entry.Title</span>
+            @if (Summary.Length > 0)
+            {
+                <span class="stil-list-item-description">@Summary</span>
+            }
+        </button>
+        <div class="task-panel" id="@($"history-{Entry.Id}")" hidden="@(!isOpen)">
+            @if (isOpen)
+            {
+                @if (Entry is { IsCompleted: true, FollowUpDate: { } planned })
+                {
+                    <p>Planerat @Text(planned)</p>
+                }
+                <EntryDetails Entry="Entry" OnStepChange="OnStepChange" />
+                <div class="stil-cluster stil-gap-2">
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="OnEdit">Ändra</StilButton>
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Danger" Appearance="StilButtonAppearance.Ghost" OnClick="OnDelete">Ta bort</StilButton>
+                </div>
+            }
+        </div>
+    </ChildContent>
+    <End>
+        <time class="task-date" datetime="@Entry.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@Text(Entry.Date)</time>
+    </End>
+</StilListItem>
+
+@code {
+    private static readonly CultureInfo SwedishCulture = CultureInfo.GetCultureInfo("sv-SE");
+    private bool isOpen;
+
+    [Parameter, EditorRequired]
+    public LogEntry Entry { get; set; } = null!;
+
+    /// <summary>The asset it was done on, or null when it belongs to the category itself.</summary>
+    [Parameter]
+    public string? AssetName { get; set; }
+
+    [Parameter]
+    public EventCallback OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<(LogInstruction Instruction, ChangeEventArgs Args)> OnStepChange { get; set; }
+
+    private string Summary => string.Join(" · ", new[]
+    {
+        AssetName,
+        Entry.Cost is { } cost ? $"{cost.ToString("N0", SwedishCulture)} kr" : null,
+        Entry.Photos.Count switch { 0 => null, 1 => "1 foto", var count => $"{count} foton" }
+    }.Where(part => part is not null));
+
+    private static string Text(DateOnly date) => date.ToString("d MMM yyyy", SwedishCulture);
+}

@@ -1,0 +1,55 @@
+@using System.Globalization
+
+@* What is written about a task or an event: facts, notes, steps and photos. *@
+@if (Facts.Length > 0)
+{
+    <p>@Facts</p>
+}
+@if (!string.IsNullOrWhiteSpace(Entry.Notes))
+{
+    <p>@Entry.Notes</p>
+}
+@if (Entry.Instructions.Count > 0)
+{
+    <ul class="task-steps" aria-label="Steg">
+        @foreach (var instruction in Entry.Instructions)
+        {
+            <li @key="instruction.Id">
+                <label class="stil-check">
+                    <input class="stil-check-input" type="checkbox" checked="@instruction.IsCompleted" @onchange="args => OnStepChange.InvokeAsync((instruction, args))" />
+                    @instruction.Text
+                </label>
+            </li>
+        }
+    </ul>
+}
+@if (Entry.Photos.Count > 0)
+{
+    <div class="log-photo-grid" role="group" aria-label="Foton">
+        @foreach (var photo in Entry.Photos)
+        {
+            <a @key="photo.Id" href="@photo.DataUrl" target="_blank" rel="noopener" aria-label="@($"Visa foto {photo.FileName}")">
+                <img src="@photo.DataUrl" alt="@photo.FileName" loading="lazy" />
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo SwedishCulture = CultureInfo.GetCultureInfo("sv-SE");
+
+    [Parameter, EditorRequired]
+    public LogEntry Entry { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<(LogInstruction Instruction, ChangeEventArgs Args)> OnStepChange { get; set; }
+
+    private string Facts => string.Join(" · ", new[]
+    {
+        Entry.Brand,
+        Entry.Model,
+        Entry.Specifications,
+        Entry.Cost is { } cost ? $"{cost.ToString("N0", SwedishCulture)} kr" : null,
+        Entry.Mileage is { } mileage ? $"{mileage.ToString("N0", SwedishCulture)} km" : null
+    }.Where(fact => !string.IsNullOrWhiteSpace(fact)));
+}

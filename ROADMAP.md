@@ -81,7 +81,7 @@ lengths, leap years, overdue tasks, and calendar exports.
 
 Address requests 5, 6, and 7.
 
-- [ ] Put event filters in a compact disclosure/popover that can be opened and
+- [x] Put event filters in a compact disclosure/popover that can be opened and
   closed, including on mobile; show when filters are active and provide a clear
   reset action.
 - [ ] Filter by the date a task is due, not only the date maintenance was recorded.

@@ -310,235 +310,213 @@
                 <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" class="back-button" OnClick="() => ShowCategory(null)"><StilIcon Name="@StilIcons.ChevronLeft" /> Översikt</StilButton>
                 <div class="section-heading details-heading">
                     <h1 id="details-heading">@selectedCategory.Name</h1>
-                    <div class="details-actions">
-                        <button class="primary-button" type="button" @onclick="() => OpenAddTask(selectedCategory)">Ny uppgift</button>
-                        <button class="secondary-button" type="button" @onclick="OpenAddSubCategory">Lägg till tillgång</button>
-                        <button class="text-button" type="button" aria-label="Redigera information för kategorin @selectedCategory.Name" @onclick="() => OpenEditCategoryDetails(selectedCategory)">
-                            Kategoriinfo
-                        </button>
-                        <button class="text-button row-action" type="button" aria-label="Redigera kategori @selectedCategory.Name" @onclick="() => OpenEditCategory(selectedCategory)">
-                            <Icon Name="pencil" />
-                        </button>
-                        <button class="text-button row-action delete-action" type="button" aria-label="Ta bort kategori @selectedCategory.Name" @onclick="() => DeleteCategory(selectedCategory)">
-                            <Icon Name="trash-2" />
-                        </button>
+                    <div class="stil-cluster stil-gap-2">
+                        <StilButton OnClick="() => OpenAddTask(selectedCategory.GetOrAddGeneral())">Ny uppgift</StilButton>
+                        <StilDropdown IconOnly="true" AlignEnd="true" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Label="@($"Fler val för {selectedCategory.Name}")">
+                            <Toggle><Icon Name="ellipsis" /></Toggle>
+                            <ChildContent>
+                                <StilDropdownItem OnClick="OpenAddSubCategory">Lägg till tillgång</StilDropdownItem>
+                                <StilDropdownItem OnClick="() => OpenEditCategoryDetails(selectedCategory)">Ändra information</StilDropdownItem>
+                                <StilDropdownItem OnClick="() => OpenEditCategory(selectedCategory)">Byt namn eller ikon</StilDropdownItem>
+                                <StilDropdownDivider />
+                                <StilDropdownItem OnClick="() => DeleteCategory(selectedCategory)">Ta bort kategorin</StilDropdownItem>
+                            </ChildContent>
+                        </StilDropdown>
                     </div>
                 </div>
-                @if (selectedCategory.Details.Any(detail =>
-                    !string.IsNullOrWhiteSpace(detail.Label) && !string.IsNullOrWhiteSpace(detail.Value)))
-                {
-                    <dl class="category-profile">
-                        @foreach (var detail in selectedCategory.Details.Where(detail =>
-                            !string.IsNullOrWhiteSpace(detail.Label) && !string.IsNullOrWhiteSpace(detail.Value)))
-                        {
-                            <div @key="detail.Id">
-                                <dt>@detail.Label</dt>
-                                <dd>@detail.Value</dd>
-                            </div>
-                        }
-                    </dl>
-                }
-                @if (selectedCategory.SubCategories.Any(subCategory => subCategory.LogEntries.Count > 0))
-                {
-                    <section class="event-filter-section" aria-label="Filtrera och sortera händelser">
-                        <div class="event-filter-bar">
-                            <button class="text-button event-filter-toggle" type="button" aria-expanded="@(isEventFilterOpen ? "true" : "false")" aria-controls="event-filters" @onclick="() => isEventFilterOpen = !isEventFilterOpen">
-                                <StilIcon Name="@StilIcons.ChevronRight" /> Filtrera och sortera@(HasEventFilters && !isEventFilterOpen ? " (används)" : "")
-                            </button>
-                            @if (HasEventFilters)
-                            {
-                                <button class="text-button" type="button" @onclick="ClearEventFilters">Rensa filter</button>
-                            }
-                        </div>
-                        <div id="event-filters" hidden="@(!isEventFilterOpen)">
-                            <div class="event-filter-grid">
-                                <label>
-                                    Tillgång
-                                    <select @bind="eventSubCategoryFilter">
-                                        <option value="">Alla</option>
-                                        @if (selectedCategory.General is { LogEntries.Count: > 0 } general)
-                                        {
-                                            <option value="@general.Id">Utan tillgång</option>
-                                        }
-                                        @foreach (var subCategory in selectedCategory.Assets.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
-                                        {
-                                            <option value="@subCategory.Id">@subCategory.Name</option>
-                                        }
-                                    </select>
-                                </label>
-                                <label>
-                                    Från datum
-                                    <input type="date" value="@eventDateFrom" @onchange="args => eventDateFrom = args.Value?.ToString() ?? string.Empty" />
-                                </label>
-                                <label>
-                                    Till datum
-                                    <input type="date" value="@eventDateTo" @onchange="args => eventDateTo = args.Value?.ToString() ?? string.Empty" />
-                                </label>
-                                <label>
-                                    Sortera
-                                    <select @bind="eventSortOrder">
-                                        <option value="date-desc">Nyaste först</option>
-                                        <option value="date-asc">Äldsta först</option>
-                                        <option value="subcategory">Tillgång</option>
-                                        <option value="photos">Fotobilagor först</option>
-                                        <option value="instructions">Instruktioner först</option>
-                                    </select>
-                                </label>
-                            </div>
-                            <div class="event-filter-toggles">
-                                <label><input type="checkbox" @bind="eventPhotosOnly" /> Bara med foton</label>
-                                <label><input type="checkbox" @bind="eventInstructionsOnly" /> Bara med instruktioner</label>
-                            </div>
-                        </div>
-                    </section>
-                }
                 @if (selectedCategory.SubCategories.All(subCategory => subCategory.IsGeneral && subCategory.LogEntries.Count == 0))
                 {
                     <div class="detail-empty">
                         <p>Inget här ännu. Lägg till en uppgift, eller en tillgång som en bil, bostad eller cykel.</p>
+                        <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="OpenAddSubCategory">Lägg till tillgång</StilButton>
                     </div>
                 }
                 else
                 {
-                    @foreach (var group in selectedCategory.SubCategories
-                        .GroupBy(subCategory => subCategory.GroupName?.Trim() ?? string.Empty)
-                        .Where(group => GetOrderedSubCategories(group).Count > 0)
-                        .OrderBy(group => group.Key.Equals("Ytskikt", StringComparison.CurrentCultureIgnoreCase) ? 0 : 1)
-                        .ThenBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase))
-                    {
-                        @if (!string.IsNullOrWhiteSpace(group.Key))
+                    var today = DateOnly.FromDateTime(DateTime.Today);
+                    var tasks = GetOpenTasks().Where(task => task.Category == selectedCategory).ToList();
+                    <section class="task-group" aria-labelledby="todo-heading">
+                        <h2 id="todo-heading">Att göra @if (tasks.Count > 0) { <small>@tasks.Count</small> }</h2>
+                        @if (tasks.Count == 0)
                         {
-                            <h3 class="subcategory-group-heading">@group.Key</h3>
+                            <p class="group-empty">Inget att göra just nu.</p>
                         }
-                        <div class="subcategory-list">
-                            @foreach (var subCategory in GetOrderedSubCategories(group))
+                        else
+                        {
+                            <StilList>
+                                @foreach (var task in tasks)
+                                {
+                                    <TaskRow @key="task.Entry.Id" Item="task" Today="today"
+                                             OnComplete="CompleteTask"
+                                             OnRegister="OpenCompleteReminder"
+                                             OnEdit="item => OpenEditLogEntry(item.SubCategory, item.Entry)"
+                                             OnDelete="item => DeleteLogEntry(item.SubCategory, item.Entry)"
+                                             OnStepChange="change => ToggleLogInstruction(task.Entry, change.Instruction, change.Args)" />
+                                }
+                            </StilList>
+                        }
+                    </section>
+                }
+                @if (selectedCategory.Details.Any(detail =>
+                    !string.IsNullOrWhiteSpace(detail.Label) && !string.IsNullOrWhiteSpace(detail.Value)))
+                {
+                    <section class="task-group" aria-labelledby="info-heading">
+                        <h2 id="info-heading">Information</h2>
+                        <dl class="category-profile">
+                            @foreach (var detail in selectedCategory.Details.Where(detail =>
+                                !string.IsNullOrWhiteSpace(detail.Label) && !string.IsNullOrWhiteSpace(detail.Value)))
                             {
-                                <article class="subcategory-card">
-                                    <div class="subcategory-row">
-                                        <span class="subcategory-icon"><Icon Name="@(subCategory.IsGeneral ? selectedCategory.Icon : "folder")" /></span>
-                                        <div class="subcategory-copy">
-                                            <h3>@(subCategory.IsGeneral ? (selectedCategory.Assets.Any() ? "Utan tillgång" : "Uppgifter") : subCategory.Name)</h3>
-                                            <p>@(subCategory.IsGeneral ? "" : $"{GetAssetTypeLabel(subCategory.AssetType)} · ")@(subCategory.LogEntries.Count == 0
-                                                ? "Inga händelser"
-                                                : $"{subCategory.LogEntries.Count} {(subCategory.LogEntries.Count == 1 ? "händelse" : "händelser")}")@(subCategory.Lines.Count == 0 ? "" : $" · {DescribeLines(subCategory.Lines.Count)}")</p>
-                                        </div>
-                                        <button class="text-button add-log-button" type="button" @onclick="() => OpenAddLogEntry(subCategory)">Ny händelse</button>
-                                        @if (!subCategory.IsGeneral)
-                                        {
-                                            <button class="text-button row-action" type="button" aria-label="Redigera tillgång @subCategory.Name" @onclick="() => OpenEditSubCategory(subCategory)">
-                                                <Icon Name="pencil" />
-                                            </button>
-                                            <button class="text-button row-action delete-action" type="button" aria-label="Ta bort tillgång @subCategory.Name" @onclick="() => DeleteSubCategory(subCategory)">
-                                                <Icon Name="trash-2" />
-                                            </button>
-                                        }
-                                    </div>
-                                    @if (subCategory.Details.Any(detail => !string.IsNullOrWhiteSpace(detail.Value)))
-                                    {
-                                        <dl class="category-profile asset-profile">
-                                            @foreach (var detail in subCategory.Details.Where(detail => !string.IsNullOrWhiteSpace(detail.Value)))
-                                            {
-                                                <div @key="detail.Id">
-                                                    <dt>@GetAssetDetailLabel(detail.Type)</dt>
-                                                    <dd>@detail.Value</dd>
-                                                </div>
-                                            }
-                                        </dl>
-                                    }
-                                    @if (CanHaveLines(subCategory))
-                                    {
-                                        <section class="asset-lines" aria-label="Ledningar för @subCategory.Name">
-                                            <div class="asset-lines-heading">
-                                                <h4>Ledningar i marken</h4>
-                                                @if (subCategory.Lines.Count < MaxLinesPerAsset)
-                                                {
-                                                    <button class="text-button" type="button" @onclick="() => OpenLine(subCategory, null)">Ny ledning</button>
-                                                }
-                                            </div>
-                                            @foreach (var line in subCategory.Lines.OrderBy(line => line.Name, StringComparer.CurrentCultureIgnoreCase))
-                                            {
-                                                <LineRow @key="line.Id" Line="line" OnEdit="item => OpenLine(subCategory, item)" OnDelete="item => DeleteLine(subCategory, item)" />
-                                            }
-                                        </section>
-                                    }
-                                    @if (GetFilteredLogEntries(subCategory).Count > 0)
-                                    {
-                                        <div class="log-entries">
-                                            @foreach (var entry in GetFilteredLogEntries(subCategory))
-                                            {
-                                                <article class="log-entry">
-                                                    <time class="log-date" datetime="@entry.Date.ToString("yyyy-MM-dd")">
-                                                        @(entry.IsTask && !entry.IsCompleted ? "Skapad · " : "")@entry.Date.ToString("yyyy-MM-dd", SwedishCulture)
-                                                    </time>
-                                                    <div class="log-entry-copy">
-                                                        <h4>@entry.Title</h4>
-                                                        @if (!string.IsNullOrWhiteSpace(entry.Notes))
-                                                        {
-                                                            <p>@entry.Notes</p>
-                                                        }
-                                                        @if (GetEntryDetails(entry) is { Length: > 0 } details)
-                                                        {
-                                                            <p class="log-entry-meta">@details</p>
-                                                        }
-                                                        @if (entry.IsTask)
-                                                        {
-                                                            <p class="task-status @(entry.IsCompleted ? "is-completed" : entry.FollowUpDate is { } taskDate && taskDate < DateOnly.FromDateTime(DateTime.Today) ? "is-overdue" : "")">
-                                                                @GetTaskStatus(entry)
-                                                            </p>
-                                                        }
-                                                        @if (entry.Instructions.Count > 0)
-                                                        {
-                                                            <p class="instruction-progress">
-                                                                @entry.Instructions.Count(instruction => instruction.IsCompleted) av @entry.Instructions.Count steg klara
-                                                            </p>
-                                                            <ul class="log-instruction-list" aria-label="Instruktioner">
-                                                                @foreach (var instruction in entry.Instructions)
-                                                                {
-                                                                    <li class="@(instruction.IsCompleted ? "is-completed" : "")" @key="instruction.Id">
-                                                                        <label>
-                                                                            <input type="checkbox" checked="@instruction.IsCompleted" @onchange="args => ToggleLogInstruction(entry, instruction, args)" />
-                                                                            <span>@instruction.Text</span>
-                                                                        </label>
-                                                                    </li>
-                                                                }
-                                                            </ul>
-                                                        }
-                                                        @if (entry.Photos.Count > 0)
-                                                        {
-                                                            <div class="log-photo-grid" aria-label="Fotobilagor">
-                                                                @foreach (var photo in entry.Photos)
-                                                                {
-                                                                    <a href="@photo.DataUrl" target="_blank" rel="noopener" aria-label="Visa foto @photo.FileName">
-                                                                        <img src="@photo.DataUrl" alt="@photo.FileName" loading="lazy" />
-                                                                    </a>
-                                                                }
-                                                            </div>
-                                                        }
-                                                    </div>
-                                                    <div class="log-entry-actions">
-                                                        @if (entry.IsTask && !entry.IsCompleted)
-                                                        {
-                                                            <button class="text-button task-complete-button" type="button" @onclick="() => OpenCompleteReminder(new MaintenanceReminder(selectedCategory, subCategory, entry))">Klart</button>
-                                                        }
-                                                        <button class="text-button row-action" type="button" aria-label="Redigera händelse @entry.Title" @onclick="() => OpenEditLogEntry(subCategory, entry)">
-                                                            <Icon Name="pencil" />
-                                                        </button>
-                                                        <button class="text-button row-action delete-action" type="button" aria-label="Ta bort händelse @entry.Title" @onclick="() => DeleteLogEntry(subCategory, entry)">
-                                                            <Icon Name="trash-2" />
-                                                        </button>
-                                                    </div>
-                                                </article>
-                                            }
-                                        </div>
-                                    }
-                                </article>
+                                <div @key="detail.Id">
+                                    <dt>@detail.Label</dt>
+                                    <dd>@detail.Value</dd>
+                                </div>
                             }
-                        </div>
-                    }
-                    @if (HasEventFilters && GetFilteredEntryCount(selectedCategory) == 0)
-                    {
-                        <p class="detail-empty">Inga händelser matchar filtren.</p>
-                    }
+                        </dl>
+                    </section>
+                }
+                @if (selectedCategory.Assets.Any())
+                {
+                    <section class="task-group" aria-labelledby="assets-heading">
+                        <h2 id="assets-heading">Tillgångar</h2>
+                        @foreach (var group in selectedCategory.Assets
+                            .GroupBy(subCategory => subCategory.GroupName?.Trim() ?? string.Empty)
+                            .OrderBy(group => group.Key.Equals("Ytskikt", StringComparison.CurrentCultureIgnoreCase) ? 0 : 1)
+                            .ThenBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase))
+                        {
+                            @if (group.Key.Length > 0)
+                            {
+                                <h3 class="subcategory-group-heading">@group.Key</h3>
+                            }
+                            <div class="subcategory-list">
+                                @foreach (var subCategory in group.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                                {
+                                    <article class="subcategory-card" @key="subCategory.Id">
+                                        <div class="subcategory-row">
+                                            <span class="subcategory-icon"><Icon Name="folder" /></span>
+                                            <div class="subcategory-copy">
+                                                <h3>@subCategory.Name</h3>
+                                                <p>@GetAssetTypeLabel(subCategory.AssetType)</p>
+                                            </div>
+                                            <StilDropdown IconOnly="true" AlignEnd="true" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Label="@($"Fler val för {subCategory.Name}")">
+                                                <Toggle><Icon Name="ellipsis" /></Toggle>
+                                                <ChildContent>
+                                                    <StilDropdownItem OnClick="() => OpenAddTask(subCategory)">Ny uppgift</StilDropdownItem>
+                                                    <StilDropdownItem OnClick="() => OpenAddLogEntry(subCategory)">Ny händelse</StilDropdownItem>
+                                                    @if (CanHaveLines(subCategory) && subCategory.Lines.Count < MaxLinesPerAsset)
+                                                    {
+                                                        <StilDropdownItem OnClick="() => OpenLine(subCategory, null)">Ny ledning i marken</StilDropdownItem>
+                                                    }
+                                                    <StilDropdownDivider />
+                                                    <StilDropdownItem OnClick="() => OpenEditSubCategory(subCategory)">Ändra tillgången</StilDropdownItem>
+                                                    <StilDropdownItem OnClick="() => DeleteSubCategory(subCategory)">Ta bort tillgången</StilDropdownItem>
+                                                </ChildContent>
+                                            </StilDropdown>
+                                        </div>
+                                        @if (subCategory.Details.Any(detail => !string.IsNullOrWhiteSpace(detail.Value)))
+                                        {
+                                            <dl class="category-profile asset-profile">
+                                                @foreach (var detail in subCategory.Details.Where(detail => !string.IsNullOrWhiteSpace(detail.Value)))
+                                                {
+                                                    <div @key="detail.Id">
+                                                        <dt>@GetAssetDetailLabel(detail.Type)</dt>
+                                                        <dd>@detail.Value</dd>
+                                                    </div>
+                                                }
+                                            </dl>
+                                        }
+                                        @if (subCategory.Lines.Count > 0)
+                                        {
+                                            <section class="asset-lines" aria-label="Ledningar för @subCategory.Name">
+                                                <h4>Ledningar i marken</h4>
+                                                @foreach (var line in subCategory.Lines.OrderBy(line => line.Name, StringComparer.CurrentCultureIgnoreCase))
+                                                {
+                                                    <LineRow @key="line.Id" Line="line" OnEdit="item => OpenLine(subCategory, item)" OnDelete="item => DeleteLine(subCategory, item)" />
+                                                }
+                                            </section>
+                                        }
+                                    </article>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+                @if (selectedCategory.SubCategories.Any(subCategory => subCategory.LogEntries.Any(IsDone)))
+                {
+                    var history = GetHistory(selectedCategory);
+                    <section class="task-group" aria-labelledby="history-heading">
+                        <h2 id="history-heading">Historik <small>@history.Count</small></h2>
+                        <section class="event-filter-section" aria-label="Filtrera och sortera historiken">
+                            <div class="event-filter-bar">
+                                <button class="text-button event-filter-toggle" type="button" aria-expanded="@(isEventFilterOpen ? "true" : "false")" aria-controls="event-filters" @onclick="() => isEventFilterOpen = !isEventFilterOpen">
+                                    <StilIcon Name="@StilIcons.ChevronRight" /> Filtrera och sortera@(HasEventFilters && !isEventFilterOpen ? " (används)" : "")
+                                </button>
+                                @if (HasEventFilters)
+                                {
+                                    <button class="text-button" type="button" @onclick="ClearEventFilters">Rensa filter</button>
+                                }
+                            </div>
+                            <div id="event-filters" hidden="@(!isEventFilterOpen)">
+                                <div class="event-filter-grid">
+                                    <label>
+                                        Tillgång
+                                        <select @bind="eventSubCategoryFilter">
+                                            <option value="">Alla</option>
+                                            @if (selectedCategory.General is { LogEntries.Count: > 0 } general)
+                                            {
+                                                <option value="@general.Id">Utan tillgång</option>
+                                            }
+                                            @foreach (var subCategory in selectedCategory.Assets.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                                            {
+                                                <option value="@subCategory.Id">@subCategory.Name</option>
+                                            }
+                                        </select>
+                                    </label>
+                                    <label>
+                                        Från datum
+                                        <input type="date" value="@eventDateFrom" @onchange="args => eventDateFrom = args.Value?.ToString() ?? string.Empty" />
+                                    </label>
+                                    <label>
+                                        Till datum
+                                        <input type="date" value="@eventDateTo" @onchange="args => eventDateTo = args.Value?.ToString() ?? string.Empty" />
+                                    </label>
+                                    <label>
+                                        Sortera
+                                        <select @bind="eventSortOrder">
+                                            <option value="date-desc">Nyaste först</option>
+                                            <option value="date-asc">Äldsta först</option>
+                                            <option value="subcategory">Tillgång</option>
+                                            <option value="photos">Fotobilagor först</option>
+                                            <option value="instructions">Instruktioner först</option>
+                                        </select>
+                                    </label>
+                                </div>
+                                <div class="event-filter-toggles">
+                                    <label><input type="checkbox" @bind="eventPhotosOnly" /> Bara med foton</label>
+                                    <label><input type="checkbox" @bind="eventInstructionsOnly" /> Bara med instruktioner</label>
+                                </div>
+                            </div>
+                        </section>
+                        @if (history.Count == 0)
+                        {
+                            <p class="group-empty">Inget i historiken matchar filtren.</p>
+                        }
+                        else
+                        {
+                            <StilList>
+                                @foreach (var (subCategory, entry) in isHistoryExpanded ? history : history.Take(HistoryLength))
+                                {
+                                    <HistoryRow @key="entry.Id" Entry="entry" AssetName="@(subCategory.IsGeneral ? null : subCategory.Name)"
+                                                OnEdit="() => OpenEditLogEntry(subCategory, entry)"
+                                                OnDelete="() => DeleteLogEntry(subCategory, entry)"
+                                                OnStepChange="change => ToggleLogInstruction(entry, change.Instruction, change.Args)" />
+                                }
+                            </StilList>
+                            @if (!isHistoryExpanded && history.Count > HistoryLength)
+                            {
+                                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" class="history-more" OnClick="() => isHistoryExpanded = true">Visa alla @history.Count</StilButton>
+                            }
+                        }
+                    </section>
                 }
             </section>
         }
@@ -768,6 +746,7 @@
     private const int MaxCategoryDetails = 30;
     private const int MaxInstructionsPerEntry = 50;
     private const int MaxInstructionTextLength = 300;
+    private const int HistoryLength = 10;
     private const int MaxPhotosPerEntry = 3;
     private const long MaxPhotoUploadSize = 12 * 1024 * 1024;
     private const int MaxPhotoDataUrlLength = 512 * 1024;
@@ -788,6 +767,7 @@
     private string eventDateFrom = string.Empty;
     private string eventDateTo = string.Empty;
     private string eventSortOrder = "date-desc";
+    private bool isHistoryExpanded;
     private bool eventPhotosOnly;
     private bool eventInstructionsOnly;
     private bool isEventFilterOpen;
@@ -1260,71 +1240,43 @@
         eventInstructionsOnly ||
         eventSortOrder != "date-desc";
 
-    private List<SubCategory> GetOrderedSubCategories(IEnumerable<SubCategory> subCategories)
+    private static bool IsDone(LogEntry entry) => !entry.IsTask || entry.IsCompleted;
+
+    /// <summary>What is done in a category, with the chosen filters and order.</summary>
+    private List<(SubCategory SubCategory, LogEntry Entry)> GetHistory(Category category)
     {
-        // The category's own tasks are only listed once there are any.
-        var filtered = subCategories.Where(subCategory => !subCategory.IsGeneral || subCategory.LogEntries.Count > 0);
-        if (Guid.TryParse(eventSubCategoryFilter, out var selectedSubCategoryId))
+        var items = category.SubCategories.SelectMany(subCategory => subCategory.LogEntries.Where(IsDone).Select(entry => (SubCategory: subCategory, Entry: entry)));
+        if (Guid.TryParse(eventSubCategoryFilter, out var subCategoryId))
         {
-            filtered = filtered.Where(subCategory => subCategory.Id == selectedSubCategoryId);
+            items = items.Where(item => item.SubCategory.Id == subCategoryId);
         }
-
-        return eventSortOrder switch
-        {
-            "date-asc" => filtered
-                .OrderByDescending(subCategory => GetFilteredLogEntries(subCategory).Count > 0)
-                .ThenBy(subCategory => GetFilteredLogEntries(subCategory).Select(entry => entry.Date).DefaultIfEmpty(DateOnly.MinValue).Min())
-                .ThenBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList(),
-            "photos" => filtered
-                .OrderByDescending(subCategory => GetFilteredLogEntries(subCategory).Any(entry => entry.Photos.Count > 0))
-                .ThenBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList(),
-            "instructions" => filtered
-                .OrderByDescending(subCategory => GetFilteredLogEntries(subCategory).Any(entry => entry.Instructions.Count > 0))
-                .ThenBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList(),
-            "subcategory" => filtered.OrderBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
-            _ => filtered
-                .OrderByDescending(subCategory => GetFilteredLogEntries(subCategory).Select(entry => entry.Date).DefaultIfEmpty(DateOnly.MinValue).Max())
-                .ThenBy(subCategory => subCategory.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList()
-        };
-    }
-
-    private List<LogEntry> GetFilteredLogEntries(SubCategory subCategory)
-    {
-        IEnumerable<LogEntry> entries = subCategory.LogEntries;
         if (DateOnly.TryParseExact(eventDateFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fromDate))
         {
-            entries = entries.Where(entry => entry.Date >= fromDate);
+            items = items.Where(item => item.Entry.Date >= fromDate);
         }
         if (DateOnly.TryParseExact(eventDateTo, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var toDate))
         {
-            entries = entries.Where(entry => entry.Date <= toDate);
+            items = items.Where(item => item.Entry.Date <= toDate);
         }
         if (eventPhotosOnly)
         {
-            entries = entries.Where(entry => entry.Photos.Count > 0);
+            items = items.Where(item => item.Entry.Photos.Count > 0);
         }
         if (eventInstructionsOnly)
         {
-            entries = entries.Where(entry => entry.Instructions.Count > 0);
+            items = items.Where(item => item.Entry.Instructions.Count > 0);
         }
 
-        return eventSortOrder switch
+        var ordered = eventSortOrder switch
         {
-            "date-asc" => entries.OrderBy(entry => entry.Date).ThenBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
-            "photos" => entries.OrderByDescending(entry => entry.Photos.Count > 0).ThenByDescending(entry => entry.Date).ToList(),
-            "instructions" => entries.OrderByDescending(entry => entry.Instructions.Count > 0).ThenByDescending(entry => entry.Date).ToList(),
-            _ => entries.OrderByDescending(entry => entry.Date).ThenBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase).ToList()
+            "date-asc" => items.OrderBy(item => item.Entry.Date),
+            "subcategory" => items.OrderBy(item => item.SubCategory.IsGeneral).ThenBy(item => item.SubCategory.Name, StringComparer.CurrentCultureIgnoreCase).ThenByDescending(item => item.Entry.Date),
+            "photos" => items.OrderByDescending(item => item.Entry.Photos.Count > 0).ThenByDescending(item => item.Entry.Date),
+            "instructions" => items.OrderByDescending(item => item.Entry.Instructions.Count > 0).ThenByDescending(item => item.Entry.Date),
+            _ => items.OrderByDescending(item => item.Entry.Date)
         };
+        return ordered.ThenBy(item => item.Entry.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
-
-    private int GetFilteredEntryCount(Category category) =>
-        category.SubCategories
-            .Where(subCategory => !Guid.TryParse(eventSubCategoryFilter, out var selectedId) || subCategory.Id == selectedId)
-            .Sum(subCategory => GetFilteredLogEntries(subCategory).Count);
 
     private void ClearEventFilters()
     {
@@ -1334,6 +1286,7 @@
         eventPhotosOnly = false;
         eventInstructionsOnly = false;
         eventSortOrder = "date-desc";
+        isHistoryExpanded = false;
     }
 
     private bool HasCostEntries => categories.Any(category =>
@@ -1495,32 +1448,6 @@
             : $"{assetCount} {assetLabel} · {entryCount} {entryLabel}";
     }
 
-    private string GetEntryDetails(LogEntry entry)
-    {
-        var details = new List<string>();
-        if (!string.IsNullOrWhiteSpace(entry.Brand))
-        {
-            details.Add(entry.Brand);
-        }
-        if (!string.IsNullOrWhiteSpace(entry.Model))
-        {
-            details.Add(entry.Model);
-        }
-        if (!string.IsNullOrWhiteSpace(entry.Specifications))
-        {
-            details.Add(entry.Specifications);
-        }
-        if (entry.Cost.HasValue)
-        {
-            details.Add($"{FormatSwedishNumber(entry.Cost.Value, "N0")} kr");
-        }
-        if (entry.Mileage.HasValue)
-        {
-            details.Add($"{FormatSwedishNumber(entry.Mileage.Value, "N0")} km");
-        }
-        return string.Join(" · ", details);
-    }
-
     // On a phone the search is folded behind a button, so that the tasks come first.
     private void ToggleSearch()
     {
@@ -1593,38 +1520,6 @@
 
     private static bool ContainsSearchText(string? value, string query) =>
         value?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
-
-    private static string GetTaskStatus(LogEntry entry)
-    {
-        if (entry.IsCompleted)
-        {
-            var completedDate = entry.CompletedDate ?? entry.Date;
-            var completedStatus = $"Klart · {completedDate.ToString("yyyy-MM-dd", SwedishCulture)}";
-            return entry.FollowUpDate is { } plannedDate
-                ? $"{completedStatus} · Planerat {plannedDate.ToString("yyyy-MM-dd", SwedishCulture)}"
-                : completedStatus;
-        }
-
-        if (entry.FollowUpDate is not { } dueDate)
-        {
-            return "Inte klart · utan datum";
-        }
-
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        if (dueDate < today)
-        {
-            return $"Försenad · {dueDate.ToString("yyyy-MM-dd", SwedishCulture)}";
-        }
-        if (dueDate == today)
-        {
-            return "Ska göras idag";
-        }
-
-        var status = $"Ska göras · {dueDate.ToString("yyyy-MM-dd", SwedishCulture)}";
-        return entry.RepeatIntervalValue.HasValue
-            ? $"{status} · {RepeatInterval.Label(entry)}"
-            : status;
-    }
 
     private void OpenAddCategory()
     {
@@ -1850,9 +1745,9 @@
         CloseAddSubCategory();
     }
 
-    private void OpenAddTask(Category category)
+    private void OpenAddTask(SubCategory subCategory)
     {
-        OpenAddLogEntry(category.GetOrAddGeneral());
+        OpenAddLogEntry(subCategory);
         newLogEntry.IsTask = true;
     }
 
@@ -2355,7 +2250,7 @@
 
     private async Task DeleteLogEntry(SubCategory subCategory, LogEntry entry)
     {
-        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Ta bort händelsen ”{entry.Title}”?");
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Ta bort {(IsDone(entry) ? "händelsen" : "uppgiften")} ”{entry.Title}”?");
         if (!confirmed)
         {
             return;
