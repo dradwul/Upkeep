@@ -6,6 +6,8 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Changed
 
+- Simplify the form for tasks and events: what, where, and when come first, common dates and intervals are one tap, and the rest is folded.
+- Use a short form of its own when a task is done, with the day it was done and a suggested next date that can be changed.
 - Build the overview with the Stil component library: open tasks grouped by when they are due, with categories, a small calendar, and costs beside them.
 - Show a category on its own page with its own address, so the back button works.
 - Show costs as charts, by category and per year, and start at the current year instead of the latest year with a cost.

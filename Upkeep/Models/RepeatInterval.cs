@@ -3,6 +3,19 @@ namespace Upkeep.Models;
 /// <summary>Date calculations and labels for repeating tasks.</summary>
 public static class RepeatInterval
 {
+    private const int MaxDays = 36500;
+    private const int MaxMonths = 1200;
+    private const int MaxYears = 100;
+
+    /// <summary>No interval is valid too. Years can be given in quarters.</summary>
+    public static bool IsValid(decimal? value, RepeatIntervalUnit unit) => value is not { } interval || interval > 0 && unit switch
+    {
+        RepeatIntervalUnit.Days => interval <= MaxDays && decimal.Truncate(interval) == interval,
+        RepeatIntervalUnit.Months => interval <= MaxMonths && decimal.Truncate(interval) == interval,
+        RepeatIntervalUnit.Years => interval is >= 0.25m and <= MaxYears && decimal.Truncate(interval * 12) == interval * 12,
+        _ => false
+    };
+
     public static DateOnly Add(DateOnly date, decimal value, RepeatIntervalUnit unit) =>
         unit switch
         {

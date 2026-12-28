@@ -1,0 +1,378 @@
+@using System.Globalization
+
+@* A new or changed task or event, or an open task that is done. What and when come first; the rest is folded. *@
+<EditForm Model="Input" OnValidSubmit="OnSave" OnInvalidSubmit="ShowInvalid" class="stil-form entry-form">
+    <DataAnnotationsValidator />
+    @if (Completing is not null)
+    {
+        <div class="entry-done">
+            <strong>@Completing.Title</strong>
+            <span>@Place@(Completing.RepeatIntervalValue.HasValue ? $" · {RepeatInterval.Label(Completing).ToLower(SwedishCulture)}" : "")</span>
+        </div>
+    }
+    else
+    {
+        @if (CanChangeKind)
+        {
+            <div class="entry-kind" role="group" aria-label="Typ">
+                <StilButton Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" Pressed="Input.IsTask" OnClick="() => SetKind(true)">Ska göras</StilButton>
+                <StilButton Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" Pressed="!Input.IsTask" OnClick="() => SetKind(false)">Är gjort</StilButton>
+            </div>
+        }
+        <StilTextBox Label="@(Input.IsOpen ? "Vad ska göras?" : "Vad har du gjort?")" @bind-Value="Input.Title" Placeholder="@(ShowAssetFields ? "Ex. byta bromsskivor" : "Ex. boka tandläkare")" maxlength="100" autocomplete="off" autofocus="@(!IsEditing)" />
+        <div class="stil-field">
+            <label class="stil-label" for="entry-destination">Var?</label>
+            <InputSelect id="entry-destination" class="stil-select" @bind-Value="Input.DestinationId" @bind-Value:after="OnChange.InvokeAsync">
+                @Targets
+            </InputSelect>
+            @if (IsEditing && Input.RepeatIntervalValue.HasValue)
+            {
+                <p class="field-help">Flyttar du den följer alla tidigare tillfällen med.</p>
+            }
+        </div>
+    }
+
+    @if (Completing is null && Input.IsOpen)
+    {
+        <div class="stil-field">
+            <span class="stil-label" id="entry-when">När?</span>
+            <div class="entry-choices" role="group" aria-labelledby="entry-when">
+                @foreach (var (choice, label) in TaskDates)
+                {
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" Pressed="date == choice" OnClick="() => ChooseTaskDate(choice)">@label</StilButton>
+                }
+            </div>
+            @if (date == DateChoice.Own)
+            {
+                <InputDate class="stil-input" aria-label="Eget datum" @bind-Value="Input.FollowUpDate" ParsingErrorMessage="Välj ett datum." />
+                <ValidationMessage For="@(() => Input.FollowUpDate)" class="stil-field-error" />
+            }
+        </div>
+        @if (date != DateChoice.None)
+        {
+            <div class="stil-field">
+                <label class="stil-label" for="entry-repeat">Upprepas</label>
+                <select id="entry-repeat" class="stil-select" value="@repeat" @onchange="args => ChooseRepeat((string)args.Value!)">
+                    <option value="0">Aldrig</option>
+                    <option value="1">Varje månad</option>
+                    <option value="3">Var 3:e månad</option>
+                    <option value="6">Var 6:e månad</option>
+                    <option value="12">Varje år</option>
+                    <option value="@OwnRepeat">Eget intervall</option>
+                </select>
+                @if (repeat == OwnRepeat)
+                {
+                    <div class="entry-interval">
+                        <InputNumber class="stil-input" aria-label="Antal" placeholder="Antal" @bind-Value="Input.RepeatIntervalValue" step="@(Input.RepeatIntervalUnit == RepeatIntervalUnit.Years ? "0.25" : "1")" inputmode="decimal" ParsingErrorMessage="Skriv antalet med siffror." />
+                        <InputSelect class="stil-select" aria-label="Enhet" @bind-Value="Input.RepeatIntervalUnit">
+                            <option value="@RepeatIntervalUnit.Days">dagar</option>
+                            <option value="@RepeatIntervalUnit.Months">månader</option>
+                            <option value="@RepeatIntervalUnit.Years">år</option>
+                        </InputSelect>
+                    </div>
+                }
+                <ValidationMessage For="@(() => Input.RepeatIntervalValue)" class="stil-field-error" />
+            </div>
+        }
+        <p class="entry-summary" role="status">@Summary</p>
+    }
+    else
+    {
+        <div class="stil-field">
+            <span class="stil-label" id="entry-when">När gjordes det?</span>
+            <div class="entry-choices" role="group" aria-labelledby="entry-when">
+                @foreach (var (choice, label) in DoneDates)
+                {
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" Pressed="date == choice" OnClick="() => ChooseDoneDate(choice)">@label</StilButton>
+                }
+            </div>
+            @if (date == DateChoice.Own)
+            {
+                <InputDate class="stil-input" aria-label="Annat datum" @bind-Value="Input.Date" @bind-Value:after="SuggestNext" ParsingErrorMessage="Välj ett datum." />
+                <ValidationMessage For="@(() => Input.Date)" class="stil-field-error" />
+            }
+        </div>
+        @if (Completing?.RepeatIntervalValue is not null)
+        {
+            <div class="stil-field">
+                <label class="stil-label" for="entry-next">Nästa gång</label>
+                <InputDate id="entry-next" class="stil-input" @bind-Value="Input.FollowUpDate" @bind-Value:after="() => isNextChanged = true" ParsingErrorMessage="Välj ett datum." />
+                <ValidationMessage For="@(() => Input.FollowUpDate)" class="stil-field-error" />
+                <p class="field-help">Förslaget följer intervallet. Ändra om du vill.</p>
+            </div>
+        }
+    }
+
+    <div class="entry-more">
+        <button class="entry-more-toggle" type="button" aria-expanded="@(isMoreOpen ? "true" : "false")" aria-controls="entry-more" @onclick="() => isMoreOpen = !isMoreOpen">
+            <StilIcon Name="@StilIcons.ChevronRight" /> @(Completing is null ? "Fler detaljer" : "Kostnad, anteckning och foto")
+        </button>
+        <div id="entry-more" class="stil-form" hidden="@(!isMoreOpen)">
+            <StilTextArea Label="Anteckningar" @bind-Value="Input.Notes" maxlength="2000" />
+            <div class="entry-pair">
+                <div class="stil-field">
+                    <label class="stil-label" for="entry-cost">Kostnad (kr)</label>
+                    <InputNumber id="entry-cost" class="stil-input" @bind-Value="Input.Cost" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv kostnaden med siffror." />
+                    <ValidationMessage For="@(() => Input.Cost)" class="stil-field-error" />
+                </div>
+                @if (ShowAssetFields)
+                {
+                    <div class="stil-field">
+                        <label class="stil-label" for="entry-mileage">Miltal (km)</label>
+                        <InputNumber id="entry-mileage" class="stil-input" @bind-Value="Input.Mileage" inputmode="numeric" ParsingErrorMessage="Skriv hela kilometer." />
+                        <ValidationMessage For="@(() => Input.Mileage)" class="stil-field-error" />
+                    </div>
+                    <StilTextBox Label="Märke" @bind-Value="Input.Brand" maxlength="80" />
+                    <StilTextBox Label="Modell" @bind-Value="Input.Model" maxlength="80" />
+                }
+            </div>
+            @if (ShowAssetFields)
+            {
+                <StilTextBox Label="Specifikationer" @bind-Value="Input.Specifications" maxlength="300" />
+            }
+            @if (Completing is null && Input.Instructions.Count > 0)
+            {
+                <div class="stil-field" role="group" aria-labelledby="entry-steps">
+                    <span class="stil-label" id="entry-steps">Steg</span>
+                    @foreach (var instruction in Input.Instructions)
+                    {
+                        <div class="entry-step" @key="instruction.Id">
+                            <InputText class="stil-input" aria-label="@($"Steg {Input.Instructions.IndexOf(instruction) + 1}")" @bind-Value="instruction.Text" placeholder="Ex. fyll på 25 kg salttabletter" maxlength="@MaxStepLength" />
+                            <StilButton IconOnly="true" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" aria-label="@($"Ta bort steg {Input.Instructions.IndexOf(instruction) + 1}")" OnClick="() => Input.Instructions.Remove(instruction)"><Icon Name="trash-2" /></StilButton>
+                        </div>
+                    }
+                </div>
+            }
+            @if (Input.Photos.Count > 0)
+            {
+                <div class="photo-preview-list">
+                    @foreach (var photo in Input.Photos)
+                    {
+                        <div class="photo-preview" @key="photo.Id">
+                            <img src="@photo.DataUrl" alt="@photo.FileName" />
+                            <span>@photo.FileName</span>
+                            <button class="text-button row-action delete-action" type="button" aria-label="Ta bort foto @photo.FileName" @onclick="() => Input.Photos.Remove(photo)">
+                                <Icon Name="trash-2" />
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+            <div class="entry-choices">
+                @if (Completing is null && Input.Instructions.Count < MaxSteps)
+                {
+                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="() => Input.Instructions.Add(new())"><Icon Name="plus" /> Lägg till steg</StilButton>
+                }
+                @if (Input.Photos.Count < MaxPhotos)
+                {
+                    <label class="stil-btn stil-btn-secondary stil-btn-outline stil-btn-sm entry-photo">
+                        <Icon Name="plus" /> Lägg till foto
+                        <InputFile class="visually-hidden" OnChange="OnAddPhotos" accept="image/jpeg,image/png,image/webp" multiple />
+                    </label>
+                }
+            </div>
+            <p class="field-help">Högst @MaxPhotos foton. De skalas ned och får ta 2 MB totalt.</p>
+            @if (PhotoError is not null)
+            {
+                <StilAlert Variant="StilVariant.Danger">@PhotoError</StilAlert>
+            }
+        </div>
+    </div>
+
+    @if (Error is not null)
+    {
+        <StilAlert Variant="StilVariant.Danger">@Error</StilAlert>
+    }
+    <div class="modal-actions">
+        <StilButton Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="OnCancel">Avbryt</StilButton>
+        <StilButton Type="submit">@(Completing is not null ? "Markera som klar" : IsEditing ? "Spara ändringar" : Input.IsTask ? "Spara uppgift" : "Spara händelse")</StilButton>
+    </div>
+</EditForm>
+
+@code {
+    private const string OwnRepeat = "own";
+    private static readonly CultureInfo SwedishCulture = CultureInfo.GetCultureInfo("sv-SE");
+    private static readonly (DateChoice, string)[] TaskDates =
+        [(DateChoice.None, "Inget datum"), (DateChoice.Today, "I dag"), (DateChoice.NextWeek, "Nästa vecka"), (DateChoice.NextMonth, "Nästa månad"), (DateChoice.Own, "Eget datum")];
+    private static readonly (DateChoice, string)[] DoneDates =
+        [(DateChoice.Today, "I dag"), (DateChoice.Yesterday, "I går"), (DateChoice.Own, "Annat datum")];
+
+    private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+    private DateChoice date;
+    private string repeat = "0";
+    private bool isMoreOpen;
+    private bool isNextChanged;
+
+    /// <summary>What the form changes. Use it as the key too, so that each opening starts afresh.</summary>
+    [Parameter, EditorRequired]
+    public EntryInput Input { get; set; } = null!;
+
+    /// <summary>An existing task or event is changed.</summary>
+    [Parameter]
+    public bool IsEditing { get; set; }
+
+    /// <summary>The open task that is done, or null when something is added or changed.</summary>
+    [Parameter]
+    public LogEntry? Completing { get; set; }
+
+    /// <summary>Where the task that is done belongs.</summary>
+    [Parameter]
+    public string? Place { get; set; }
+
+    /// <summary>The options for where it belongs.</summary>
+    [Parameter]
+    public RenderFragment? Targets { get; set; }
+
+    [Parameter]
+    public bool ShowAssetFields { get; set; }
+
+    [Parameter]
+    public int MaxPhotos { get; set; }
+
+    [Parameter]
+    public int MaxSteps { get; set; }
+
+    [Parameter]
+    public int MaxStepLength { get; set; }
+
+    [Parameter]
+    public string? PhotoError { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public EventCallback<InputFileChangeEventArgs> OnAddPhotos { get; set; }
+
+    /// <summary>It became a task or an event, or belongs somewhere else, which the heading and <see cref="ShowAssetFields"/> follow.</summary>
+    [Parameter]
+    public EventCallback OnChange { get; set; }
+
+    [Parameter]
+    public EventCallback OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    // A repeating task is done with "Registrera utfört", so that the next one is added.
+    private bool CanChangeKind => !IsEditing || isKindOpen;
+
+    private bool isKindOpen;
+
+    private string Summary
+    {
+        get
+        {
+            if (Input.FollowUpDate is not { } due)
+            {
+                return date == DateChoice.None ? "Ligger kvar under Utan datum tills den är klar." : "Välj ett datum.";
+            }
+
+            var text = $"Ska göras {Text(due)}.";
+            return Input.RepeatIntervalValue is { } value && RepeatInterval.IsValid(value, Input.RepeatIntervalUnit)
+                ? $"{text} Därefter {Text(RepeatInterval.Add(due, value, Input.RepeatIntervalUnit))}."
+                : text;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        isKindOpen = !Input.IsCompleted && Input.RepeatIntervalValue is null;
+        repeat = Input.RepeatIntervalValue is not { } value ? "0" : Input.RepeatIntervalUnit switch
+        {
+            RepeatIntervalUnit.Months when value is 1 or 3 or 6 or 12 => value.ToString("0", CultureInfo.InvariantCulture),
+            RepeatIntervalUnit.Years when value is 0.25m or 0.5m or 1 => (value * 12).ToString("0", CultureInfo.InvariantCulture),
+            _ => OwnRepeat
+        };
+        Input.IsRepeatIntervalRequired = repeat == OwnRepeat;
+        date = Completing is null && Input.IsOpen ? ChoiceFor(Input.FollowUpDate) : ChoiceFor(Input.Date);
+        Input.IsFollowUpDateRequired = Completing is null ? date == DateChoice.Own : Completing.RepeatIntervalValue.HasValue;
+        isMoreOpen = Input.Cost.HasValue || Completing is null &&
+            (Input.Notes.Length > 0 || Input.Mileage.HasValue || Input.Brand.Length > 0 || Input.Model.Length > 0 ||
+             Input.Specifications.Length > 0 || Input.Instructions.Count > 0 || Input.Photos.Count > 0);
+    }
+
+    private DateChoice ChoiceFor(DateOnly? value) =>
+        value is null ? DateChoice.None
+        : value == today ? DateChoice.Today
+        : value == today.AddDays(-1) && !(Completing is null && Input.IsOpen) ? DateChoice.Yesterday
+        : DateChoice.Own;
+
+    private Task SetKind(bool isTask)
+    {
+        if (Input.IsTask == isTask)
+        {
+            return Task.CompletedTask;
+        }
+
+        Input.IsTask = isTask;
+        if (!isTask || !IsEditing)
+        {
+            Input.Date = today;
+        }
+        date = isTask ? ChoiceFor(Input.FollowUpDate) : DateChoice.Today;
+        Input.IsFollowUpDateRequired = date == DateChoice.Own;
+        return OnChange.InvokeAsync();
+    }
+
+    private void ChooseTaskDate(DateChoice choice)
+    {
+        date = choice;
+        Input.IsFollowUpDateRequired = choice == DateChoice.Own;
+        Input.FollowUpDate = choice switch
+        {
+            DateChoice.None => null,
+            DateChoice.Today => today,
+            DateChoice.NextWeek => today.AddDays(7),
+            DateChoice.NextMonth => today.AddMonths(1),
+            _ => Input.FollowUpDate
+        };
+    }
+
+    private void ChooseDoneDate(DateChoice choice)
+    {
+        date = choice;
+        if (choice != DateChoice.Own)
+        {
+            Input.Date = choice == DateChoice.Yesterday ? today.AddDays(-1) : today;
+            SuggestNext();
+        }
+    }
+
+    private void SuggestNext()
+    {
+        if (Completing is not null && !isNextChanged)
+        {
+            Input.FollowUpDate = RepeatInterval.Next(Completing, Input.Date);
+        }
+    }
+
+    private void ChooseRepeat(string choice)
+    {
+        repeat = choice;
+        Input.IsRepeatIntervalRequired = choice == OwnRepeat;
+        if (choice != OwnRepeat)
+        {
+            var months = decimal.Parse(choice, CultureInfo.InvariantCulture);
+            Input.RepeatIntervalValue = months == 0 ? null : months == 12 ? 1 : months;
+            Input.RepeatIntervalUnit = months == 12 ? RepeatIntervalUnit.Years : RepeatIntervalUnit.Months;
+        }
+    }
+
+    // A field that has to be corrected may be among the folded ones.
+    private void ShowInvalid(EditContext context) =>
+        isMoreOpen |= new[] { nameof(Input.Notes), nameof(Input.Cost), nameof(Input.Mileage), nameof(Input.Brand), nameof(Input.Model), nameof(Input.Specifications) }
+            .Any(name => context.GetValidationMessages(context.Field(name)).Any());
+
+    private static string Text(DateOnly value) => value.ToString("d MMMM yyyy", SwedishCulture);
+
+    private enum DateChoice
+    {
+        None,
+        Yesterday,
+        Today,
+        NextWeek,
+        NextMonth,
+        Own
+    }
+}

@@ -736,167 +736,17 @@
     </div>
 }
 
-@if (isAddLogEntryOpen && targetSubCategory is not null)
-{
-    <div class="modal-backdrop" @onclick="CloseAddLogEntry" @onkeydown="HandleModalKeyDown">
-        <section class="category-modal" role="dialog" aria-modal="true" aria-labelledby="log-modal-heading" @onclick:stopPropagation="true">
-            <div class="modal-heading">
-                <h2 id="log-modal-heading">@(completingReminder is not null ? "Registrera utfört" : editingLogEntry is null ? "Ny händelse" : "Redigera händelse") · @(categories.FirstOrDefault(category => category.SubCategories.Contains(targetSubCategory)) is { } parent ? targetSubCategory.NameIn(parent) : targetSubCategory.Name)</h2>
-                <button class="icon-button" type="button" aria-label="Stäng" @onclick="CloseAddLogEntry">
-                    <Icon Name="x" />
-                </button>
-            </div>
-            <EditForm Model="newLogEntry" OnValidSubmit="CreateLogEntry">
-                <DataAnnotationsValidator />
-                <label for="entry-date">@(completingReminder is not null ? "Utfört datum" : newLogEntry.IsTask && !newLogEntry.IsCompleted ? "Skapad datum" : "Datum")</label>
-                <InputDate id="entry-date" @bind-Value="newLogEntry.Date" />
-
-                @if (completingReminder is null)
-                {
-                    <label class="form-checkbox">
-                        <InputCheckbox @bind-Value="newLogEntry.IsTask" disabled="@newLogEntry.IsCompleted" />
-                        Detta ska göras och vara öppet tills det markeras klart
-                    </label>
-                    @if (newLogEntry.IsTask)
-                    {
-                        <label class="form-checkbox">
-                            <InputCheckbox @bind-Value="newLogEntry.HasFollowUpDate" />
-                            Ange ett uppföljningsdatum
-                        </label>
-                    }
-                }
-
-                @if (newLogEntry.IsTask && newLogEntry.HasFollowUpDate)
-                {
-                    <label for="entry-follow-up-date">@(completingReminder is null ? "Uppföljningsdatum" : "Nästa uppföljning")</label>
-                    <InputDate id="entry-follow-up-date" @bind-Value="newLogEntry.FollowUpDate" />
-
-                    <div class="entry-repeat-fields">
-                        <div>
-                            <label for="entry-repeat-interval">Upprepa var (valfritt)</label>
-                            <InputNumber id="entry-repeat-interval"
-                                         @bind-Value="newLogEntry.RepeatIntervalValue"
-                                         min="@GetMinimumRepeatIntervalValue()"
-                                         max="@GetMaximumRepeatIntervalValue()"
-                                         step="@GetRepeatIntervalStep()" />
-                        </div>
-                        <div>
-                            <label for="entry-repeat-unit">Enhet</label>
-                            <InputSelect id="entry-repeat-unit" @bind-Value="newLogEntry.RepeatIntervalUnit">
-                                <option value="@RepeatIntervalUnit.Days">dagar</option>
-                                <option value="@RepeatIntervalUnit.Months">månader</option>
-                                <option value="@RepeatIntervalUnit.Years">år</option>
-                            </InputSelect>
-                        </div>
-                    </div>
-                    <p class="field-help">Månader är förvalt; år kan anges i steg om 0,25.</p>
-                }
-                else if (completingReminder is null && newLogEntry.IsTask)
-                {
-                    <p class="field-help">Uppgiften visas som ogjord tills du markerar den som klar.</p>
-                }
-
-                <label for="entry-title">Händelse</label>
-                <InputText id="entry-title" @bind-Value="newLogEntry.Title" placeholder="@(targetSubCategory.IsGeneral ? "Ex. boka tandläkare" : "Ex. byta bromsskivor")" maxlength="100" />
-                <ValidationMessage For="@(() => newLogEntry.Title)" />
-
-                @if (editingLogEntry is not null)
-                {
-                    <label for="entry-destination-asset">Kategori eller tillgång</label>
-                    <InputSelect id="entry-destination-asset" @bind-Value="newLogEntry.DestinationId">
-                        @TargetOptions
-                    </InputSelect>
-                    <p class="field-help">Du kan flytta händelsen till en annan kategori eller tillgång. Återkommande händelser flyttas tillsammans.</p>
-                }
-
-                <label for="entry-notes">Anteckningar</label>
-                <InputTextArea id="entry-notes" @bind-Value="newLogEntry.Notes" rows="3" />
-
-                @if (ShowAssetFields)
-                {
-                    <label for="entry-brand">Märke</label>
-                    <InputText id="entry-brand" @bind-Value="newLogEntry.Brand" maxlength="80" />
-
-                    <label for="entry-model">Modell</label>
-                    <InputText id="entry-model" @bind-Value="newLogEntry.Model" maxlength="80" />
-
-                    <label for="entry-specifications">Specifikationer</label>
-                    <InputText id="entry-specifications" @bind-Value="newLogEntry.Specifications" maxlength="300" />
-                }
-
-                <div class="entry-extra-fields">
-                    <div>
-                        <label for="entry-cost">Kostnad (kr)</label>
-                        <InputNumber id="entry-cost" @bind-Value="newLogEntry.Cost" />
-                    </div>
-                    @if (ShowAssetFields)
-                    {
-                        <div>
-                            <label for="entry-mileage">Miltal (km)</label>
-                            <InputNumber id="entry-mileage" @bind-Value="newLogEntry.Mileage" />
-                        </div>
-                    }
-                </div>
-
-                <section class="instruction-editor" aria-label="Instruktioner">
-                    <div class="section-heading">
-                        <h3>Instruktioner</h3>
-                        <button class="text-button" type="button" @onclick="AddLogInstruction" disabled="@(newLogEntry.Instructions.Count >= MaxInstructionsPerEntry)">
-                            <Icon Name="plus" /> Lägg till punkt
-                        </button>
-                    </div>
-                    @foreach (var instruction in newLogEntry.Instructions)
-                    {
-                        <div class="instruction-editor-row" @key="instruction.Id">
-                            <InputText @bind-Value="instruction.Text" placeholder="Ex. fyll på 25 kg salttabletter" maxlength="@MaxInstructionTextLength" />
-                            <button class="text-button row-action delete-action" type="button" aria-label="Ta bort instruktion" @onclick="() => RemoveLogInstruction(instruction)">
-                                <Icon Name="trash-2" />
-                            </button>
-                        </div>
-                    }
-                    @if (newLogEntry.Instructions.Count == 0)
-                    {
-                        <p class="field-help">Lägg till steg som ska vara lätta att följa nästa gång.</p>
-                    }
-                </section>
-
-                <div class="photo-upload">
-                    <label for="entry-photos">Foton (valfritt)</label>
-                    <InputFile id="entry-photos" OnChange="AddLogPhotos" accept="image/jpeg,image/png,image/webp" multiple />
-                    <p class="photo-upload-help">Upp till @MaxPhotosPerEntry foton. Bilder skalas ned; lagringsgränsen är 2 MB totalt.</p>
-                    @if (newLogEntry.Photos.Count > 0)
-                    {
-                        <div class="photo-preview-list">
-                            @foreach (var photo in newLogEntry.Photos)
-                            {
-                                <div class="photo-preview" @key="photo.Id">
-                                    <img src="@photo.DataUrl" alt="@photo.FileName" />
-                                    <span>@photo.FileName</span>
-                                    <button class="text-button row-action delete-action" type="button" aria-label="Ta bort foto @photo.FileName" @onclick="() => RemoveLogPhoto(photo)">
-                                        <Icon Name="trash-2" />
-                                    </button>
-                                </div>
-                            }
-                        </div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(photoError))
-                    {
-                        <p class="photo-upload-error" role="alert">@photoError</p>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(logEntryError))
-                    {
-                        <p class="photo-upload-error" role="alert">@logEntryError</p>
-                    }
-                </div>
-
-                <div class="modal-actions">
-                    <button class="secondary-button" type="button" @onclick="CloseAddLogEntry">Avbryt</button>
-                    <button class="primary-button" type="submit">@(completingReminder is not null ? "Markera som klar" : editingLogEntry is null ? "Spara händelse" : "Spara ändringar")</button>
-                </div>
-            </EditForm>
-        </section>
-    </div>
-}
+<StilDialog Open="isAddLogEntryOpen" Title="@EntryFormTitle" OnClose="CloseAddLogEntry">
+    @if (targetSubCategory is not null)
+    {
+        <EntryForm @key="newLogEntry" Input="newLogEntry" IsEditing="editingLogEntry is not null" Completing="completingReminder"
+                   Place="@targetSubCategory.PathIn(categories.First(category => category.SubCategories.Contains(targetSubCategory)))"
+                   Targets="TargetOptions" ShowAssetFields="ShowAssetFields"
+                   MaxPhotos="MaxPhotosPerEntry" MaxSteps="MaxInstructionsPerEntry" MaxStepLength="MaxInstructionTextLength"
+                   PhotoError="@photoError" Error="@logEntryError"
+                   OnAddPhotos="AddLogPhotos" OnChange="StateHasChanged" OnSave="CreateLogEntry" OnCancel="CloseAddLogEntry" />
+    }
+</StilDialog>
 
 @code {
     private const string CostFormat = "#,##0 'kr'";
@@ -912,9 +762,6 @@
     private const int MaxCategoryDetails = 30;
     private const int MaxInstructionsPerEntry = 50;
     private const int MaxInstructionTextLength = 300;
-    private const int MaxRepeatIntervalDays = 36500;
-    private const int MaxRepeatIntervalMonths = 1200;
-    private const int MaxRepeatIntervalYears = 100;
     private const int MaxPhotosPerEntry = 3;
     private const long MaxPhotoUploadSize = 12 * 1024 * 1024;
     private const int MaxPhotoDataUrlLength = 512 * 1024;
@@ -938,7 +785,7 @@
     private NewCategoryInput newCategory = new();
     private NewSubCategoryInput newSubCategory = new();
     private bool isAssetDetailSelectorOpen;
-    private NewLogEntryInput newLogEntry = new();
+    private EntryInput newLogEntry = new();
     private SubCategory? targetSubCategory;
     private SubCategory? editingSubCategory;
     private LogEntry? editingLogEntry;
@@ -1079,13 +926,22 @@
     private Category? FindTargetCategory(Guid? targetId) =>
         categories.FirstOrDefault(category => category.Id == targetId || category.Assets.Any(asset => asset.Id == targetId));
 
+    private Guid GetTargetId(SubCategory subCategory) =>
+        subCategory.IsGeneral ? categories.First(category => category.SubCategories.Contains(subCategory)).Id : subCategory.Id;
+
     private static SubCategory GetTarget(Category category, Guid? targetId) =>
         category.Assets.FirstOrDefault(asset => asset.Id == targetId) ?? category.GetOrAddGeneral();
 
     /// <summary>The fields for things, such as brand and mileage, are left out for tasks without an asset unless they hold something.</summary>
     private bool ShowAssetFields =>
-        targetSubCategory is { IsGeneral: false } || newLogEntry.Mileage.HasValue ||
+        (completingReminder is null
+            ? FindTargetCategory(newLogEntry.DestinationId)?.Id != newLogEntry.DestinationId
+            : targetSubCategory is { IsGeneral: false }) || newLogEntry.Mileage.HasValue ||
         newLogEntry.Brand.Length > 0 || newLogEntry.Model.Length > 0 || newLogEntry.Specifications.Length > 0;
+
+    private string EntryFormTitle =>
+        completingReminder is not null ? "Klar med uppgiften"
+        : (editingLogEntry is null ? "Ny " : "Ändra ") + (newLogEntry.IsOpen ? "uppgift" : "händelse");
 
     private static string Capitalize(string text) => char.ToUpper(text[0], SwedishCulture) + text[1..];
 
@@ -1359,47 +1215,6 @@
         }
 
         return changed;
-    }
-
-    private decimal GetMinimumRepeatIntervalValue() =>
-        newLogEntry.RepeatIntervalUnit == RepeatIntervalUnit.Years ? 0.25m : 1m;
-
-    private decimal GetMaximumRepeatIntervalValue() => newLogEntry.RepeatIntervalUnit switch
-    {
-        RepeatIntervalUnit.Days => MaxRepeatIntervalDays,
-        RepeatIntervalUnit.Months => MaxRepeatIntervalMonths,
-        RepeatIntervalUnit.Years => MaxRepeatIntervalYears,
-        _ => 0
-    };
-
-    private decimal GetRepeatIntervalStep() =>
-        newLogEntry.RepeatIntervalUnit == RepeatIntervalUnit.Years ? 0.25m : 1m;
-
-    private static bool IsValidRepeatInterval(decimal? value, RepeatIntervalUnit unit)
-    {
-        if (!value.HasValue)
-        {
-            return true;
-        }
-
-        var interval = value.Value;
-        if (interval <= 0 || !Enum.IsDefined(unit))
-        {
-            return false;
-        }
-
-        return unit switch
-        {
-            RepeatIntervalUnit.Days =>
-                interval <= MaxRepeatIntervalDays && decimal.Truncate(interval) == interval,
-            RepeatIntervalUnit.Months =>
-                interval <= MaxRepeatIntervalMonths && decimal.Truncate(interval) == interval,
-            RepeatIntervalUnit.Years =>
-                interval <= MaxRepeatIntervalYears &&
-                interval >= 0.25m &&
-                decimal.Truncate(interval * 12) == interval * 12,
-            _ => false
-        };
     }
 
     private static string? GetCalendarRepeatRule(LogEntry entry)
@@ -2023,7 +1838,7 @@
         targetSubCategory = subCategory;
         editingLogEntry = null;
         completingReminder = null;
-        newLogEntry = new NewLogEntryInput();
+        newLogEntry = new EntryInput { DestinationId = GetTargetId(subCategory) };
         photoError = null;
         logEntryError = null;
         isAddLogEntryOpen = true;
@@ -2042,11 +1857,10 @@
         editingLogEntry = null;
         completingReminder = reminder.Entry;
         var today = DateOnly.FromDateTime(DateTime.Today);
-        newLogEntry = new NewLogEntryInput
+        newLogEntry = new EntryInput
         {
             Date = today,
             IsTask = true,
-            HasFollowUpDate = reminder.Entry.RepeatIntervalValue.HasValue,
             Title = reminder.Entry.Title,
             FollowUpDate = RepeatInterval.Next(reminder.Entry, today),
             RepeatIntervalValue = reminder.Entry.RepeatIntervalValue,
@@ -2070,15 +1884,12 @@
         targetSubCategory = subCategory;
         editingLogEntry = entry;
         completingReminder = null;
-        newLogEntry = new NewLogEntryInput
+        newLogEntry = new EntryInput
         {
-            DestinationId = subCategory.IsGeneral
-                ? categories.First(category => category.SubCategories.Contains(subCategory)).Id
-                : subCategory.Id,
+            DestinationId = GetTargetId(subCategory),
             Date = entry.Date,
             IsTask = entry.IsTask,
             IsCompleted = entry.IsCompleted,
-            HasFollowUpDate = entry.FollowUpDate.HasValue,
             FollowUpDate = entry.FollowUpDate,
             RepeatIntervalValue = entry.RepeatIntervalValue,
             RepeatIntervalUnit = entry.RepeatIntervalUnit,
@@ -2166,23 +1977,6 @@
         }
     }
 
-    private void RemoveLogPhoto(LogPhoto photo)
-    {
-        newLogEntry.Photos.Remove(photo);
-        photoError = null;
-    }
-
-    private void AddLogInstruction()
-    {
-        if (newLogEntry.Instructions.Count < MaxInstructionsPerEntry)
-        {
-            newLogEntry.Instructions.Add(new LogInstruction());
-        }
-    }
-
-    private void RemoveLogInstruction(LogInstruction instruction) =>
-        newLogEntry.Instructions.Remove(instruction);
-
     private static LogInstruction CloneLogInstruction(LogInstruction instruction) => new()
     {
         Id = instruction.Id,
@@ -2246,7 +2040,7 @@
 
         var destinationCategory = sourceCategory;
         var destinationSubCategory = targetSubCategory;
-        if (editingLogEntry is not null)
+        if (completingReminder is null)
         {
             destinationCategory = FindTargetCategory(newLogEntry.DestinationId);
             if (destinationCategory is null)
@@ -2255,19 +2049,21 @@
                 return;
             }
             destinationSubCategory = GetTarget(destinationCategory, newLogEntry.DestinationId);
+            if (editingLogEntry is null)
+            {
+                targetSubCategory = destinationSubCategory;
+            }
         }
 
-        var hasFollowUpDate = newLogEntry.IsTask && newLogEntry.HasFollowUpDate;
-        if (hasFollowUpDate && !newLogEntry.FollowUpDate.HasValue)
+        var hasFollowUpDate = newLogEntry.IsTask && newLogEntry.FollowUpDate.HasValue;
+        if (completingReminder is not null && newLogEntry.RepeatIntervalValue.HasValue && !hasFollowUpDate)
         {
-            logEntryError = "Ange ett datum eller avmarkera uppföljningsdatum.";
+            logEntryError = "Välj ett datum för nästa gång.";
             return;
         }
-        if (hasFollowUpDate && newLogEntry.RepeatIntervalValue.HasValue &&
-            (!hasFollowUpDate ||
-             !IsValidRepeatInterval(newLogEntry.RepeatIntervalValue, newLogEntry.RepeatIntervalUnit)))
+        if (hasFollowUpDate && !RepeatInterval.IsValid(newLogEntry.RepeatIntervalValue, newLogEntry.RepeatIntervalUnit))
         {
-            logEntryError = "Ange ett uppföljningsdatum och ett giltigt intervall för vald enhet.";
+            logEntryError = "Ange ett giltigt intervall för vald enhet.";
             return;
         }
         if (newLogEntry.Instructions.Count > MaxInstructionsPerEntry ||
@@ -2394,7 +2190,7 @@
         try
         {
             await LogService.SaveCategoriesAsync(categories);
-            if (selectedCategory is not null && destinationCategory != sourceCategory)
+            if (selectedCategory is not null && destinationCategory != selectedCategory)
             {
                 ShowCategory(destinationCategory);
             }
@@ -2451,7 +2247,7 @@
 
     private static void ApplyLogEntryDetails(
         LogEntry entry,
-        NewLogEntryInput input,
+        EntryInput input,
         bool markInstructionsCompleted)
     {
         entry.Title = input.Title.Trim();
@@ -3006,7 +2802,7 @@
                             (entry.RepeatIntervalMonths is < 1 or > 120 ||
                              (!isLegacyFormat && !entry.FollowUpDate.HasValue))) ||
                         (entry.RepeatIntervalValue.HasValue &&
-                            (!IsValidRepeatInterval(entry.RepeatIntervalValue, entry.RepeatIntervalUnit) ||
+                            (!RepeatInterval.IsValid(entry.RepeatIntervalValue, entry.RepeatIntervalUnit) ||
                              (!isLegacyFormat &&
                                 (!entry.IsTask ||
                                  (!entry.FollowUpDate.HasValue && !entry.IsCompleted) ||
@@ -3120,10 +2916,6 @@
             {
                 CloseEditCategoryDetails();
             }
-            else if (isAddLogEntryOpen)
-            {
-                CloseAddLogEntry();
-            }
             else if (isAddSubCategoryOpen)
             {
                 CloseAddSubCategory();
@@ -3181,52 +2973,6 @@
         public AssetDetailType Type { get; set; }
 
         public string Value { get; set; } = string.Empty;
-    }
-
-    private sealed class NewLogEntryInput
-    {
-        /// <summary>An asset, or a category for its own tasks.</summary>
-        public Guid DestinationId { get; set; }
-
-        public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
-
-        public bool IsTask { get; set; }
-
-        public bool IsCompleted { get; set; }
-
-        public bool HasFollowUpDate { get; set; }
-
-        public DateOnly? FollowUpDate { get; set; }
-
-        public decimal? RepeatIntervalValue { get; set; }
-
-        public RepeatIntervalUnit RepeatIntervalUnit { get; set; } = RepeatIntervalUnit.Months;
-
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Skriv vad som gjordes.")]
-        [System.ComponentModel.DataAnnotations.StringLength(100, ErrorMessage = "Händelsen får vara högst 100 tecken.")]
-        public string Title { get; set; } = string.Empty;
-
-        [System.ComponentModel.DataAnnotations.StringLength(2000, ErrorMessage = "Anteckningen får vara högst 2 000 tecken.")]
-        public string Notes { get; set; } = string.Empty;
-
-        [System.ComponentModel.DataAnnotations.StringLength(80, ErrorMessage = "Märket får vara högst 80 tecken.")]
-        public string Brand { get; set; } = string.Empty;
-
-        [System.ComponentModel.DataAnnotations.StringLength(80, ErrorMessage = "Modellen får vara högst 80 tecken.")]
-        public string Model { get; set; } = string.Empty;
-
-        [System.ComponentModel.DataAnnotations.StringLength(300, ErrorMessage = "Specifikationerna får vara högst 300 tecken.")]
-        public string Specifications { get; set; } = string.Empty;
-
-        [System.ComponentModel.DataAnnotations.Range(0, 100000000, ErrorMessage = "Ange en giltig kostnad.")]
-        public decimal? Cost { get; set; }
-
-        [System.ComponentModel.DataAnnotations.Range(0, 10000000, ErrorMessage = "Ange ett giltigt mätarvärde.")]
-        public int? Mileage { get; set; }
-
-        public List<LogPhoto> Photos { get; set; } = [];
-
-        public List<LogInstruction> Instructions { get; set; } = [];
     }
 
     private sealed record CompletedTask(
