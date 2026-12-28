@@ -248,6 +248,12 @@ window.upkeep = {
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
+    // Shows the row whose details have the id, and moves the focus there.
+    showRow(id) {
+        const row = document.getElementById(id)?.closest(".task-row");
+        row?.scrollIntoView({ block: "start" });
+        row?.querySelector(".task-toggle").focus({ preventScroll: true });
+    },
     openFilePicker(id) {
         document.getElementById(id)?.click();
     },

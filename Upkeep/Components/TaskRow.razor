@@ -69,6 +69,10 @@
     [Parameter, EditorRequired]
     public DateOnly Today { get; set; }
 
+    /// <summary>Whether the details are shown from the start.</summary>
+    [Parameter]
+    public bool StartsOpen { get; set; }
+
     [Parameter]
     public EventCallback<MaintenanceReminder> OnComplete { get; set; }
 
@@ -114,6 +118,8 @@
             return string.Join(" · ", parts);
         }
     }
+
+    protected override void OnInitialized() => isOpen = StartsOpen;
 
     protected override void OnParametersSet() => panelId = $"task-{Entry.Id}";
 

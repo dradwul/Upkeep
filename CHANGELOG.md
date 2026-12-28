@@ -6,6 +6,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Changed
 
+- Open the task or event itself when it is chosen in the search, instead of only its category.
 - Make the category page calmer: what remains to be done comes first and can be ticked off there, what is done has a history of its own, and most buttons are gathered in one menu for the category and one for each asset.
 - Show the tasks higher up on phones: adding a task takes one row until something is written, the search opens with a button, and the offer of ready-made schedules comes after the tasks.
 - Simplify the form for tasks and events: what, where, and when come first, common dates and intervals are one tap, and the rest is folded.
@@ -19,6 +20,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Fixed
 
+- Wrap long links and words in a task or an event, so that they no longer make the page wider than a phone.
 - Close the tools menu when tapping outside it and after choosing an action.
 - Set the GitHub Pages base path before publishing, so `index.html` matches its hash in the service worker manifest and the offline cache and update prompt can install. The workflow now stops if they differ.
 - Draw icons inline instead of loading Lucide from a CDN, so they work offline and the theme button switches between moon and sun.

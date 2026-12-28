@@ -123,7 +123,7 @@
                                         @foreach (var result in searchResults)
                                         {
                                             <li>
-                                                <button class="search-result" type="button" @onclick="() => ShowCategory(result.Category)">
+                                                <button class="search-result" type="button" @onclick="() => ShowEntry(result)">
                                                     <span class="search-result-copy">
                                                         <strong>@result.Entry.Title</strong>
                                                         <span>@result.SubCategory.PathIn(result.Category)</span>
@@ -346,7 +346,7 @@
                             <StilList>
                                 @foreach (var task in tasks)
                                 {
-                                    <TaskRow @key="task.Entry.Id" Item="task" Today="today"
+                                    <TaskRow @key="task.Entry.Id" Item="task" Today="today" StartsOpen="task.Entry == foundEntry"
                                              OnComplete="CompleteTask"
                                              OnRegister="OpenCompleteReminder"
                                              OnEdit="item => OpenEditLogEntry(item.SubCategory, item.Entry)"
@@ -505,7 +505,7 @@
                             <StilList>
                                 @foreach (var (subCategory, entry) in isHistoryExpanded ? history : history.Take(HistoryLength))
                                 {
-                                    <HistoryRow @key="entry.Id" Entry="entry" AssetName="@(subCategory.IsGeneral ? null : subCategory.Name)"
+                                    <HistoryRow @key="entry.Id" Entry="entry" AssetName="@(subCategory.IsGeneral ? null : subCategory.Name)" StartsOpen="entry == foundEntry"
                                                 OnEdit="() => OpenEditLogEntry(subCategory, entry)"
                                                 OnDelete="() => DeleteLogEntry(subCategory, entry)"
                                                 OnStepChange="change => ToggleLogInstruction(entry, change.Instruction, change.Args)" />
@@ -768,6 +768,7 @@
     private string eventDateTo = string.Empty;
     private string eventSortOrder = "date-desc";
     private bool isHistoryExpanded;
+    private LogEntry? foundEntry;
     private bool eventPhotosOnly;
     private bool eventInstructionsOnly;
     private bool isEventFilterOpen;
@@ -881,6 +882,11 @@
             shouldFocusSearch = false;
             await searchInput.FocusAsync();
         }
+        if (foundEntry is { } entry)
+        {
+            foundEntry = null;
+            await JS.InvokeVoidAsync("upkeep.showRow", $"{(IsDone(entry) ? "history" : "task")}-{entry.Id}");
+        }
     }
 
     /// <summary>Opens a category, or the overview when null. It is part of the address, so the browser's back button works.</summary>
@@ -893,6 +899,14 @@
         ClearEventFilters();
         scrollToTop = true;
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("kategori", category?.Id));
+    }
+
+    /// <summary>Opens the category of a task or an event that was found, with its row open and in view.</summary>
+    private void ShowEntry(SearchResult result)
+    {
+        ShowCategory(result.Category);
+        foundEntry = result.Entry;
+        isHistoryExpanded = GetHistory(result.Category).FindIndex(item => item.Entry == result.Entry) >= HistoryLength;
     }
 
     /// <summary>

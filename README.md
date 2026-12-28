@@ -37,7 +37,7 @@ family-sharing work. Push notifications remain a later phase because reliable
 delivery requires a backend; the current static app and local browser storage
 cannot notify while the app is closed.
 
-The dashboard search finds categories by name, by their lines in the ground, or by their profile detail labels and values, including categories without log entries. It also searches log entry titles, notes, brands, models, specifications, and category or subcategory names. Selecting a result opens its category. A category has its own address, so the back button returns to the overview.
+The dashboard search finds categories by name, by their lines in the ground, or by their profile detail labels and values, including categories without log entries. It also searches log entry titles, notes, brands, models, specifications, and category or subcategory names. Selecting a task or an event opens its category with that row open and in view; selecting a category opens the category. A category has its own address, so the back button returns to the overview.
 
 When costs have been recorded, the dashboard shows the costs of a year by category and the totals of the latest years, drawn with `Stil.Charts`. It starts at the current year. The year selector includes years with recorded costs and the current year.
 

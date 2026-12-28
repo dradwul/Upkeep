@@ -41,6 +41,10 @@
     [Parameter]
     public string? AssetName { get; set; }
 
+    /// <summary>Whether the details are shown from the start.</summary>
+    [Parameter]
+    public bool StartsOpen { get; set; }
+
     [Parameter]
     public EventCallback OnEdit { get; set; }
 
@@ -49,6 +53,8 @@
 
     [Parameter]
     public EventCallback<(LogInstruction Instruction, ChangeEventArgs Args)> OnStepChange { get; set; }
+
+    protected override void OnInitialized() => isOpen = StartsOpen;
 
     private string Summary => string.Join(" · ", new[]
     {
