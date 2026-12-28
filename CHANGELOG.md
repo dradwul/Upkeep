@@ -8,6 +8,8 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 - Build the overview with the Stil component library: open tasks grouped by when they are due, with categories, a small calendar, and costs beside them.
 - Show a category on its own page with its own address, so the back button works.
+- Show costs as charts, by category and per year, and start at the current year instead of the latest year with a cost.
+- Keep the event filters folded until they are needed.
 - Write repeat intervals as "Varje månad" or "Var 6:e månad".
 - Always use Swedish for month and day names, whatever the language of the browser.
 
@@ -24,7 +26,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
-- Record cables and pipes in the ground around a home: points measured from two fixed points, a map drawn to scale, depths, and photos to draw on. Backups use format version 5; older backups can still be restored.
+- Record cables and pipes in the ground around a home: draw the route on photos, under or above ground, and add depth, length, and, for an exact place, points measured from two fixed points with a map drawn to scale. Backups use format version 5; older backups can still be restored.
 - Add ready-made maintenance schedules for a home or a car, with dates and intervals to adjust.
 - Add a page for Upkeep Plus with advance orders. It stays closed until the details of the sale are filled in.
 - Keep track of debts, both what you owe and what others owe you, with priority, a reminder on the overview and in the calendar file, and a question before a debt is marked as paid.

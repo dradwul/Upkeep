@@ -259,7 +259,7 @@
                     @if (HasCostEntries)
                     {
                         var yearlyCosts = GetYearlyCostSummary();
-                        var total = yearlyCosts.Sum(summary => summary.Total);
+                        var costsPerYear = GetCostsPerYear();
                         <StilCard Title="Kostnader">
                             <HeaderActions>
                                 <select class="stil-select stil-select-sm" aria-label="År" @bind="selectedCostYear">
@@ -270,14 +270,23 @@
                                 </select>
                             </HeaderActions>
                             <ChildContent>
-                                <p class="cost-total">@FormatCurrency(total)</p>
-                                @foreach (var summary in yearlyCosts)
+                                @if (yearlyCosts.Sum(summary => summary.Total) == 0)
                                 {
-                                    <div class="cost-row" @key="summary.Category.Id">
-                                        <span>@summary.Category.Name</span>
-                                        <span>@FormatCurrency(summary.Total)</span>
-                                        <StilProgress Value="(double)summary.Total" Max="(double)total" Label="@($"Andel för {summary.Category.Name}")" />
-                                    </div>
+                                    <p class="cost-empty">Inga kostnader @selectedCostYear.</p>
+                                }
+                                else
+                                {
+                                    <StilDonutChart Items="yearlyCosts" Category="summary => summary.Category.Name" Title="Per kategori"
+                                                    Format="@CostFormat" TotalText="@selectedCostYear.ToString()" OtherText="Övrigt" CategoryText="Kategori" ShareText="Andel" DataTable="StilChartDataTable.Hidden" class="cost-chart">
+                                        <StilChartSeries Name="Kostnad" Value="summary => summary.Total" />
+                                    </StilDonutChart>
+                                }
+                                @if (costsPerYear.Count > 1)
+                                {
+                                    <StilBarChart Items="costsPerYear" Category="year => year.Year.ToString()" Title="Per år" Height="160"
+                                                  Format="@CostFormat" CategoryText="År" DataTable="StilChartDataTable.Hidden" class="cost-years">
+                                        <StilChartSeries Name="Kostnad" Value="year => year.Total" />
+                                    </StilBarChart>
                                 }
                             </ChildContent>
                         </StilCard>
@@ -326,48 +335,55 @@
                 @if (selectedCategory.SubCategories.Any(subCategory => subCategory.LogEntries.Count > 0))
                 {
                     <section class="event-filter-section" aria-label="Filtrera och sortera händelser">
-                        <div class="event-filter-grid">
-                            <label>
-                                Tillgång
-                                <select @bind="eventSubCategoryFilter">
-                                    <option value="">Alla</option>
-                                    @if (selectedCategory.General is { LogEntries.Count: > 0 } general)
-                                    {
-                                        <option value="@general.Id">Utan tillgång</option>
-                                    }
-                                    @foreach (var subCategory in selectedCategory.Assets.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
-                                    {
-                                        <option value="@subCategory.Id">@subCategory.Name</option>
-                                    }
-                                </select>
-                            </label>
-                            <label>
-                                Från datum
-                                <input type="date" value="@eventDateFrom" @onchange="args => eventDateFrom = args.Value?.ToString() ?? string.Empty" />
-                            </label>
-                            <label>
-                                Till datum
-                                <input type="date" value="@eventDateTo" @onchange="args => eventDateTo = args.Value?.ToString() ?? string.Empty" />
-                            </label>
-                            <label>
-                                Sortera
-                                <select @bind="eventSortOrder">
-                                    <option value="date-desc">Nyaste först</option>
-                                    <option value="date-asc">Äldsta först</option>
-                                    <option value="subcategory">Tillgång</option>
-                                    <option value="photos">Fotobilagor först</option>
-                                    <option value="instructions">Instruktioner först</option>
-                                </select>
-                            </label>
+                        <div class="event-filter-bar">
+                            <button class="text-button event-filter-toggle" type="button" aria-expanded="@(isEventFilterOpen ? "true" : "false")" aria-controls="event-filters" @onclick="() => isEventFilterOpen = !isEventFilterOpen">
+                                <StilIcon Name="@StilIcons.ChevronRight" /> Filtrera och sortera@(HasEventFilters && !isEventFilterOpen ? " (används)" : "")
+                            </button>
+                            @if (HasEventFilters)
+                            {
+                                <button class="text-button" type="button" @onclick="ClearEventFilters">Rensa filter</button>
+                            }
                         </div>
-                        <div class="event-filter-toggles">
-                            <label><input type="checkbox" @bind="eventPhotosOnly" /> Bara med foton</label>
-                            <label><input type="checkbox" @bind="eventInstructionsOnly" /> Bara med instruktioner</label>
+                        <div id="event-filters" hidden="@(!isEventFilterOpen)">
+                            <div class="event-filter-grid">
+                                <label>
+                                    Tillgång
+                                    <select @bind="eventSubCategoryFilter">
+                                        <option value="">Alla</option>
+                                        @if (selectedCategory.General is { LogEntries.Count: > 0 } general)
+                                        {
+                                            <option value="@general.Id">Utan tillgång</option>
+                                        }
+                                        @foreach (var subCategory in selectedCategory.Assets.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                                        {
+                                            <option value="@subCategory.Id">@subCategory.Name</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label>
+                                    Från datum
+                                    <input type="date" value="@eventDateFrom" @onchange="args => eventDateFrom = args.Value?.ToString() ?? string.Empty" />
+                                </label>
+                                <label>
+                                    Till datum
+                                    <input type="date" value="@eventDateTo" @onchange="args => eventDateTo = args.Value?.ToString() ?? string.Empty" />
+                                </label>
+                                <label>
+                                    Sortera
+                                    <select @bind="eventSortOrder">
+                                        <option value="date-desc">Nyaste först</option>
+                                        <option value="date-asc">Äldsta först</option>
+                                        <option value="subcategory">Tillgång</option>
+                                        <option value="photos">Fotobilagor först</option>
+                                        <option value="instructions">Instruktioner först</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div class="event-filter-toggles">
+                                <label><input type="checkbox" @bind="eventPhotosOnly" /> Bara med foton</label>
+                                <label><input type="checkbox" @bind="eventInstructionsOnly" /> Bara med instruktioner</label>
+                            </div>
                         </div>
-                        @if (HasEventFilters)
-                        {
-                            <button class="text-button" type="button" @onclick="ClearEventFilters">Rensa filter</button>
-                        }
                     </section>
                 }
                 @if (selectedCategory.SubCategories.All(subCategory => subCategory.IsGeneral && subCategory.LogEntries.Count == 0))
@@ -883,6 +899,7 @@
 }
 
 @code {
+    private const string CostFormat = "#,##0 'kr'";
     private const string ThemeStorageKey = "upkeep-theme";
     private static readonly CultureInfo SwedishCulture = CultureInfo.GetCultureInfo("sv-SE");
     private static readonly JsonSerializerOptions BackupJsonOptions = new(JsonSerializerDefaults.Web)
@@ -917,6 +934,7 @@
     private string eventSortOrder = "date-desc";
     private bool eventPhotosOnly;
     private bool eventInstructionsOnly;
+    private bool isEventFilterOpen;
     private NewCategoryInput newCategory = new();
     private NewSubCategoryInput newSubCategory = new();
     private bool isAssetDetailSelectorOpen;
@@ -962,7 +980,6 @@
                 SetBackupMessage("De äldre upprepningsintervallen kunde inte uppdateras i lagringen. Exportera en backup och försök igen.", true);
             }
         }
-        selectedCostYear = GetMostRecentCostYear(categories);
         isLoading = false;
         var storedTheme = await JS.InvokeAsync<string?>("localStorage.getItem", ThemeStorageKey);
         isDarkMode = storedTheme == "dark";
@@ -1030,6 +1047,7 @@
     {
         selectedCategory = category;
         searchQuery = string.Empty;
+        isEventFilterOpen = false;
         ClearEventFilters();
         scrollToTop = true;
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("kategori", category?.Id));
@@ -1525,14 +1543,17 @@
             .ToList();
     }
 
-    private static int GetMostRecentCostYear(IEnumerable<Category> categories) =>
+    /// <summary>The latest years with costs, oldest first.</summary>
+    private List<YearCost> GetCostsPerYear() =>
         categories
             .SelectMany(category => category.SubCategories)
             .SelectMany(subCategory => subCategory.LogEntries)
             .Where(entry => entry.Cost.HasValue)
-            .Select(entry => entry.Date.Year)
-            .DefaultIfEmpty(DateTime.Today.Year)
-            .Max();
+            .GroupBy(entry => entry.Date.Year)
+            .Select(year => new YearCost(year.Key, year.Sum(entry => entry.Cost!.Value)))
+            .OrderBy(year => year.Year)
+            .TakeLast(6)
+            .ToList();
 
     private static string FormatCurrency(decimal amount) => $"{FormatSwedishNumber(amount, "N2")} kr";
 
@@ -1878,7 +1899,6 @@
         {
             ShowCategory(null);
         }
-        selectedCostYear = GetMostRecentCostYear(categories);
         await LogService.SaveCategoriesAsync(categories);
         await DeletePhotos(GetPhotoIds(lines));
     }
@@ -2366,7 +2386,7 @@
             }
         }
         entry.IsSampleData = false;
-        if (newLogEntry.Cost.HasValue)
+        if (newLogEntry.Cost.HasValue && newLogEntry.Date.Year <= DateTime.Today.Year)
         {
             selectedCostYear = newLogEntry.Date.Year;
         }
@@ -2854,7 +2874,6 @@
             var replacedPhotoIds = GetPhotoIds(categories.SelectMany(GetLines)).ToList();
             categories = backup.Categories;
             await DeletePhotos(replacedPhotoIds.Except(GetPhotoIds(categories.SelectMany(GetLines))));
-            selectedCostYear = GetMostRecentCostYear(categories);
             completedTask = null;
             ShowCategory(null);
             SetBackupMessage("Säkerhetskopian återställdes.");
@@ -3220,6 +3239,8 @@
     private sealed record CategorySearchResult(Category Category, string? MatchingDetails);
 
     private sealed record SearchResult(Category Category, SubCategory SubCategory, LogEntry Entry);
+
+    private sealed record YearCost(int Year, decimal Total);
 
     private sealed record CategoryCostSummary(Category Category, decimal Total);
 }

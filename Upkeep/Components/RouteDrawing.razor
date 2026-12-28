@@ -1,0 +1,193 @@
+@using System.Globalization
+@implements IDisposable
+@inject IJSRuntime JS
+
+@* Draws the route of a cable or pipe on a photo: tap to add a point, drag to draw by hand, and drag a point to move it. *@
+<div class="route-tools">
+    <div class="route-kinds" role="group" aria-label="Var ligger nästa sträcka?">
+        <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" Pressed="!isAbove" OnClick="() => isAbove = false"><span class="route-swatch"></span> Under mark</StilButton>
+        <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" Pressed="isAbove" OnClick="() => isAbove = true"><span class="route-swatch is-above"></span> Ovan mark</StilButton>
+    </div>
+    <div class="stil-cluster stil-gap-2">
+        <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="undo.Count == 0" OnClick="Undo">Ångra</StilButton>
+        <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="selected is null" OnClick="RemoveSelected">Ta bort punkten</StilButton>
+        <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="route.Count == 0" OnClick="Clear">Rensa</StilButton>
+    </div>
+</div>
+<p class="line-help route-help" role="status">@Help</p>
+<div class="marked-photo route-photo" @ref="host" style="aspect-ratio: @Width / @Height; --photo-ratio: calc(@Width / @Height)">
+    <img src="@Source" alt="Foto att rita ledningen på" draggable="false" />
+    @((MarkupString)(drawn?.ToSvg() ?? string.Empty))
+    <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><polyline class="route-live @(isAbove ? "is-above" : "")" fill="none" vector-effect="non-scaling-stroke"></polyline></svg>
+    @for (var i = 0; i < route.Count; i++)
+    {
+        <span class="route-handle @(i == selected ? "is-selected" : "")" data-index="@i" style="left: @Percent(route[i].X / DrawingWidth); top: @Percent(route[i].Y / DrawingHeight)"></span>
+    }
+</div>
+
+@code {
+    private const int MaxUndo = 100;
+    private const int MaxRoutePoints = 400;
+    private readonly Stack<List<RoutePoint>> undo = new();
+    private List<RoutePoint> route = [];
+    private StilDrawing? drawn;
+    private StilDrawing? shown;
+    private DotNetObjectReference<RouteDrawing>? reference;
+    private ElementReference host;
+    private bool isAbove;
+    private int? selected;
+
+    [Parameter, EditorRequired]
+    public string Source { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public int Width { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Height { get; set; }
+
+    /// <summary>All marks on the photo. Only the route is changed here.</summary>
+    [Parameter]
+    public StilDrawing? Drawing { get; set; }
+
+    [Parameter]
+    public EventCallback<StilDrawing?> DrawingChanged { get; set; }
+
+    private double DrawingWidth => Drawing?.Width ?? Width;
+
+    private double DrawingHeight => Drawing?.Height ?? Height;
+
+    private string Help => selected is not null ? "Dra i punkten för att flytta den, eller tryck på den igen när du är klar." : route.Count switch
+    {
+        0 => "Tryck på fotot där röret börjar. Tryck sedan vid varje sväng, eller dra med fingret längs röret.",
+        1 => "Tryck där röret svänger eller slutar, eller dra med fingret längs det.",
+        _ => "Fortsätt längs röret. Byt till Ovan mark där det syns. Tryck på en punkt för att flytta eller ta bort den."
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (drawn is null || !ReferenceEquals(Drawing, shown))
+        {
+            if (!ReferenceEquals(Drawing, shown))
+            {
+                route = LineRoute.Read(Drawing);
+                isAbove = route.Count > 0 && route[^1].IsAbove;
+                undo.Clear();
+                selected = null;
+            }
+            shown = drawn = Drawing;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            reference = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("upkeep.drawRoute", host, reference);
+        }
+    }
+
+    public void Dispose() => reference?.Dispose();
+
+    /// <summary>Called by app.js. The places are shares of the photo's width and height.</summary>
+    [JSInvokable]
+    public Task OnTap(double x, double y) => Add([At(x, y)]);
+
+    [JSInvokable]
+    public Task OnStroke(double[] places)
+    {
+        var size = Math.Max(DrawingWidth, DrawingHeight);
+        var points = LineRoute.Simplify(places.Chunk(2).Select(place => At(place[0], place[1])).ToList(), size / 300);
+        if (route.Count > 0 && LineRoute.Distance(route[^1], points[0]) < size / 16)
+        {
+            // The stroke goes on from the last point.
+            points.RemoveAt(0);
+        }
+        return Add(points);
+    }
+
+    [JSInvokable]
+    public void OnSelect(int index)
+    {
+        selected = index == selected || index >= route.Count ? null : index;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task OnMove(int index, double x, double y, bool isFirst, bool isLast)
+    {
+        if (index >= route.Count)
+        {
+            return;
+        }
+
+        if (isFirst)
+        {
+            Remember();
+            selected = index;
+        }
+        route[index] = At(x, y) with { IsAbove = route[index].IsAbove };
+        drawn = LineRoute.Replace(Drawing, Width, Height, route);
+        if (isLast)
+        {
+            await Changed();
+        }
+        StateHasChanged();
+    }
+
+    private RoutePoint At(double x, double y) => new(Math.Round(x * DrawingWidth, 1), Math.Round(y * DrawingHeight, 1), isAbove);
+
+    private async Task Add(IReadOnlyList<RoutePoint> points)
+    {
+        if (route.Count + points.Count > MaxRoutePoints)
+        {
+            return;
+        }
+
+        Remember();
+        route.AddRange(points);
+        selected = null;
+        await Changed();
+        StateHasChanged();
+    }
+
+    private Task RemoveSelected()
+    {
+        Remember();
+        route.RemoveAt(selected!.Value);
+        selected = null;
+        return Changed();
+    }
+
+    private Task Clear()
+    {
+        Remember();
+        route.Clear();
+        selected = null;
+        return Changed();
+    }
+
+    private Task Undo()
+    {
+        route = undo.Pop();
+        selected = null;
+        return Changed();
+    }
+
+    private void Remember()
+    {
+        if (undo.Count < MaxUndo)
+        {
+            undo.Push([.. route]);
+        }
+    }
+
+    private Task Changed()
+    {
+        shown = drawn = LineRoute.Replace(Drawing, Width, Height, route);
+        return DrawingChanged.InvokeAsync(drawn);
+    }
+
+    private static string Percent(double share) => (share * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

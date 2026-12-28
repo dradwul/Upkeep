@@ -3,11 +3,21 @@
 @* A photo with its marks on top. *@
 <div class="marked-photo" style="aspect-ratio: @Photo.Width / @Photo.Height; --photo-ratio: calc(@Photo.Width / @Photo.Height)">
     <img src="@Content.DataUrl" alt="@(Photo.Caption.Length > 0 ? Photo.Caption : "Foto av ledningen")" />
-    @((MarkupString)marks)
+    @((MarkupString)(drawing?.ToSvg() ?? string.Empty))
 </div>
+@if (LineRoute.HasAbove(drawing))
+{
+    <span class="route-legend">
+        @if (LineRoute.HasUnder(drawing))
+        {
+            <span><span class="route-swatch"></span> Under mark</span>
+        }
+        <span><span class="route-swatch is-above"></span> Ovan mark</span>
+    </span>
+}
 
 @code {
-    private string marks = string.Empty;
+    private StilDrawing? drawing;
 
     [Parameter, EditorRequired]
     public LinePhoto Photo { get; set; } = null!;
@@ -15,7 +25,7 @@
     [Parameter, EditorRequired]
     public StoredPhoto Content { get; set; } = null!;
 
-    protected override void OnParametersSet() => marks = Read(Content.Marks)?.ToSvg() ?? string.Empty;
+    protected override void OnParametersSet() => drawing = Read(Content.Marks);
 
     /// <summary>The marks as shapes, or null when there are none or they cannot be read.</summary>
     public static StilDrawing? Read(string? json)

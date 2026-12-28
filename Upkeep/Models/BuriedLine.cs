@@ -22,8 +22,8 @@ public enum LineSide
 }
 
 /// <summary>
-/// A cable or a pipe in the ground. Each point is measured from two fixed points, A and B, so that it
-/// can be found again and drawn to scale.
+/// A cable or a pipe in the ground. Its route is drawn on photos. Points can also be measured from two
+/// fixed points, A and B, and are then drawn to scale.
 /// </summary>
 public sealed class BuriedLine
 {
@@ -46,6 +46,12 @@ public sealed class BuriedLine
     public string Contents { get; set; } = string.Empty;
 
     public string Notes { get; set; } = string.Empty;
+
+    /// <summary>Meters, as the user knows it. Measured points give a length of their own.</summary>
+    public decimal? LengthMeters { get; set; }
+
+    /// <summary>In words, for example "40 cm, 60 cm under gården".</summary>
+    public string Depth { get; set; } = string.Empty;
 
     /// <summary>What A is, for example a corner of the house.</summary>
     public string FixedPointA { get; set; } = string.Empty;

@@ -12,98 +12,11 @@
     <div class="line-fields">
         <StilTextBox Label="Namn" @bind-Value="draft.Name" Placeholder="Ex. kabelrör till garaget" maxlength="80" autocomplete="off" />
         <StilSelect TValue="LineType" Label="Typ" @bind-Value="draft.Type" Items="Enum.GetValues<LineType>()" ItemText="LineText.Type" />
-        <div class="stil-field">
-            <label class="stil-label" for="line-date">Lagd (valfritt)</label>
-            <InputDate id="line-date" class="stil-input" @bind-Value="draft.Date" ParsingErrorMessage="Ange ett giltigt datum." />
-            <ValidationMessage For="@(() => draft.Date)" class="stil-field-error" />
-        </div>
-        <StilTextBox Label="Rör (valfritt)" @bind-Value="draft.Pipe" Placeholder="Ex. gult, 50 mm" maxlength="80" autocomplete="off" />
-        <StilTextBox Label="Innehåll (valfritt)" @bind-Value="draft.Contents" Placeholder="Ex. elkabel och dragtråd" maxlength="120" autocomplete="off" />
     </div>
 
-    <section aria-labelledby="line-measure-heading">
-        <h2 id="line-measure-heading">Mått</h2>
-        <p class="line-help">Välj två punkter som inte flyttas, till exempel två hushörn. Stå så att A är till vänster och B till höger. Mät sedan från båda till varje ställe där röret börjar, svänger och slutar. Ser du inte A och B längs hela sträckan? Dela upp den i två ledningar.</p>
-        <div class="line-fields">
-            <StilTextBox Label="Vad är A?" @bind-Value="draft.FixedPointA" Placeholder="Ex. hushörnet vid altanen" maxlength="80" autocomplete="off" />
-            <StilTextBox Label="Vad är B?" @bind-Value="draft.FixedPointB" Placeholder="Ex. hushörnet vid garaget" maxlength="80" autocomplete="off" />
-            <div class="stil-field">
-                <label class="stil-label" for="line-baseline">Mellan A och B (m)</label>
-                <InputNumber id="line-baseline" class="stil-input" @bind-Value="draft.Baseline" min="0.1" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv avståndet med siffror." />
-                <ValidationMessage For="@(() => draft.Baseline)" class="stil-field-error" />
-            </div>
-        </div>
-
-        <div class="line-measures">
-            <div class="line-map-sticky">
-                @if (draft.Baseline is > 0)
-                {
-                    <LineMap Line="draft" SelectedId="selectedId" />
-                }
-                else
-                {
-                    <p class="line-map-empty">Kartan ritas när du har fyllt i avståndet mellan A och B.</p>
-                }
-            </div>
-            <div>
-                <ol class="line-points">
-                    @for (var i = 0; i < draft.Points.Count; i++)
-                    {
-                        var index = i;
-                        var point = draft.Points[i];
-                        var number = i + 1;
-                        <li @key="point.Id" @onfocusin="() => selectedId = point.Id">
-                            <div class="line-point-heading">
-                                <strong>Punkt @number</strong>
-                                <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="index == 0" aria-label="@($"Flytta punkt {number} uppåt")" OnClick="() => MovePoint(index, -1)"><Icon Name="arrow-up" /></StilButton>
-                                <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="index == draft.Points.Count - 1" aria-label="@($"Flytta punkt {number} nedåt")" OnClick="() => MovePoint(index, 1)"><Icon Name="arrow-down" /></StilButton>
-                                <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" aria-label="@($"Ta bort punkt {number}")" OnClick="() => RemovePoint(point)"><Icon Name="trash-2" /></StilButton>
-                            </div>
-                            <div class="line-point-fields">
-                                <div class="stil-field">
-                                    <label class="stil-label" for="@($"a-{point.Id}")">Från A (m)</label>
-                                    <InputNumber id="@($"a-{point.Id}")" class="stil-input" @bind-Value="point.DistanceA" min="0" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv med siffror." />
-                                </div>
-                                <div class="stil-field">
-                                    <label class="stil-label" for="@($"b-{point.Id}")">Från B (m)</label>
-                                    <InputNumber id="@($"b-{point.Id}")" class="stil-input" @bind-Value="point.DistanceB" min="0" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv med siffror." />
-                                </div>
-                                <div class="stil-field">
-                                    <label class="stil-label" for="@($"depth-{point.Id}")">Djup (cm)</label>
-                                    <InputNumber id="@($"depth-{point.Id}")" class="stil-input" @bind-Value="point.DepthCm" min="0" max="1000" step="1" inputmode="numeric" ParsingErrorMessage="Skriv hela centimeter." />
-                                </div>
-                                <div class="stil-field">
-                                    <label class="stil-label" for="@($"side-{point.Id}")">Sida om A–B</label>
-                                    <InputSelect id="@($"side-{point.Id}")" class="stil-select" @bind-Value="point.Side">
-                                        @foreach (var side in Enum.GetValues<LineSide>())
-                                        {
-                                            <option value="@side">@LineText.Side(side)</option>
-                                        }
-                                    </InputSelect>
-                                </div>
-                                <div class="stil-field line-point-note">
-                                    <label class="stil-label" for="@($"note-{point.Id}")">Anteckning (valfritt)</label>
-                                    <InputText id="@($"note-{point.Id}")" class="stil-input" @bind-Value="point.Note" placeholder="Ex. svänger vid häcken" maxlength="120" autocomplete="off" />
-                                </div>
-                            </div>
-                            @if (LineText.Problem(LineGeometry.Place(draft.Baseline, point)) is { } problem)
-                            {
-                                <p class="line-problem" role="status">@problem</p>
-                            }
-                        </li>
-                    }
-                </ol>
-                @if (draft.Points.Count < BuriedLine.MaxPoints)
-                {
-                    <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="AddPoint"><Icon Name="plus" /> Lägg till punkt</StilButton>
-                }
-            </div>
-        </div>
-    </section>
-
     <section aria-labelledby="line-photo-heading">
-        <h2 id="line-photo-heading">Foton</h2>
-        <p class="line-help">Rita ut var röret går med pilar, linjer och text. Upp till @BuriedLine.MaxPhotos foton. De skalas ned, så spara originalen också.</p>
+        <h2 id="line-photo-heading">Var går den?</h2>
+        <p class="line-help">Lägg till ett foto och rita röret direkt på det. Ta gärna flera, till exempel ett på varje sida om altanen. En skärmbild från en karttjänst fungerar också och visar hela sträckan på en gång.</p>
         <div class="line-photo-list">
             @foreach (var photo in photos)
             {
@@ -112,10 +25,14 @@
                     {
                         <p class="line-photo-missing">@(photosFailed ? "Fotot kunde inte läsas just nu. Det ligger kvar om du sparar." : "Fotot finns inte på den här enheten.")</p>
                     }
-                    else if (photo.IsOpen)
+                    else if (photo.Mode == PhotoMode.Route)
+                    {
+                        <RouteDrawing Source="@photo.DataUrl" Width="photo.Width" Height="photo.Height" @bind-Drawing="photo.Marks" />
+                    }
+                    else if (photo.Mode == PhotoMode.Marks)
                     {
                         <div class="line-annotator" style="--photo-ratio: calc(@photo.Width / @photo.Height)">
-                            <StilImageAnnotator Source="@photo.DataUrl" AllowCrop="false" Label="Rita på fotot" @bind-Value="photo.Marks" />
+                            <StilImageAnnotator Source="@photo.DataUrl" AllowCrop="false" Label="Text och pilar" @bind-Value="photo.Marks" />
                         </div>
                     }
                     else
@@ -132,7 +49,18 @@
                     <div class="stil-cluster stil-gap-2">
                         @if (photo.DataUrl is not null)
                         {
-                            <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="() => photo.IsOpen = !photo.IsOpen">@(photo.IsOpen ? "Klar med ritningen" : "Rita på fotot")</StilButton>
+                            @if (photo.Mode != PhotoMode.View)
+                            {
+                                <StilButton Size="StilSize.Small" OnClick="() => photo.Mode = PhotoMode.View">Klar med fotot</StilButton>
+                            }
+                            @if (photo.Mode != PhotoMode.Route)
+                            {
+                                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="() => photo.Mode = PhotoMode.Route">Rita röret</StilButton>
+                            }
+                            @if (photo.Mode != PhotoMode.Marks)
+                            {
+                                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="() => photo.Mode = PhotoMode.Marks">Text och pilar</StilButton>
+                            }
                         }
                         <StilButton Size="StilSize.Small" Variant="StilVariant.Danger" Appearance="StilButtonAppearance.Ghost" OnClick="() => RemovePhoto(photo)">Ta bort fotot</StilButton>
                     </div>
@@ -142,7 +70,7 @@
         @if (photos.Count < BuriedLine.MaxPhotos)
         {
             <div class="stil-field">
-                <label class="stil-label" for="line-photo-input">Lägg till foton</label>
+                <label class="stil-label" for="line-photo-input">@(photos.Count == 0 ? "Ta eller välj foto" : "Lägg till fler foton") (högst @BuriedLine.MaxPhotos)</label>
                 <InputFile @key="photoInputs" id="line-photo-input" class="stil-input" multiple accept="image/jpeg,image/png,image/webp" disabled="@isReadingPhotos" OnChange="AddPhotos" />
             </div>
         }
@@ -158,7 +86,112 @@
         }
     </section>
 
-    <StilTextArea Label="Anteckningar (valfritt)" @bind-Value="draft.Notes" Placeholder="Ex. varningsband ligger 20 cm ovanför röret" maxlength="1000" />
+    <section aria-labelledby="line-facts-heading">
+        <h2 id="line-facts-heading">Bra att veta senare (valfritt)</h2>
+        <div class="line-fields">
+            <StilTextBox Label="Djup" @bind-Value="draft.Depth" Placeholder="Ex. 40 cm, 60 cm under gården" maxlength="80" autocomplete="off" />
+            <div class="stil-field">
+                <label class="stil-label" for="line-length">Längd (m)</label>
+                <InputNumber id="line-length" class="stil-input" @bind-Value="draft.LengthMeters" min="0" max="10000" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv längden med siffror." />
+                <ValidationMessage For="@(() => draft.LengthMeters)" class="stil-field-error" />
+            </div>
+            <div class="stil-field">
+                <label class="stil-label" for="line-date">Lagd</label>
+                <InputDate id="line-date" class="stil-input" @bind-Value="draft.Date" ParsingErrorMessage="Ange ett giltigt datum." />
+                <ValidationMessage For="@(() => draft.Date)" class="stil-field-error" />
+            </div>
+            <StilTextBox Label="Rör" @bind-Value="draft.Pipe" Placeholder="Ex. gult, 50 mm" maxlength="80" autocomplete="off" />
+            <StilTextBox Label="Innehåll" @bind-Value="draft.Contents" Placeholder="Ex. elkabel och dragtråd" maxlength="120" autocomplete="off" />
+        </div>
+        <StilTextArea Label="Anteckningar" @bind-Value="draft.Notes" Placeholder="Ex. varningsband ligger 20 cm ovanför röret" maxlength="1000" />
+    </section>
+
+    <section aria-labelledby="line-measure-heading">
+        <h2 id="line-measure-heading">Exakta mått (valfritt)</h2>
+        <p class="line-help">Med mått hittar du röret på centimetern och får en karta i skala. Välj två punkter som inte flyttas, till exempel två hushörn: A till vänster och B till höger. Mät från båda till varje sväng.</p>
+        @if (!showMeasures)
+        {
+            <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="ShowMeasures"><Icon Name="plus" /> Lägg till mått</StilButton>
+        }
+        else
+        {
+            <div class="line-fields">
+                <StilTextBox Label="Vad är A?" @bind-Value="draft.FixedPointA" Placeholder="Ex. hushörnet vid altanen" maxlength="80" autocomplete="off" />
+                <StilTextBox Label="Vad är B?" @bind-Value="draft.FixedPointB" Placeholder="Ex. hushörnet vid garaget" maxlength="80" autocomplete="off" />
+                <div class="stil-field">
+                    <label class="stil-label" for="line-baseline">Mellan A och B (m)</label>
+                    <InputNumber id="line-baseline" class="stil-input" @bind-Value="draft.Baseline" min="0.1" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv avståndet med siffror." />
+                    <ValidationMessage For="@(() => draft.Baseline)" class="stil-field-error" />
+                </div>
+            </div>
+
+            <div class="line-measures">
+                <div class="line-map-sticky">
+                    @if (draft.Baseline is > 0)
+                    {
+                        <LineMap Line="draft" SelectedId="selectedId" />
+                    }
+                    else
+                    {
+                        <p class="line-map-empty">Kartan ritas när du har fyllt i avståndet mellan A och B.</p>
+                    }
+                </div>
+                <div>
+                    <ol class="line-points">
+                        @for (var i = 0; i < draft.Points.Count; i++)
+                        {
+                            var index = i;
+                            var point = draft.Points[i];
+                            var number = i + 1;
+                            <li @key="point.Id" @onfocusin="() => selectedId = point.Id">
+                                <div class="line-point-heading">
+                                    <strong>Punkt @number</strong>
+                                    <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="index == 0" aria-label="@($"Flytta punkt {number} uppåt")" OnClick="() => MovePoint(index, -1)"><Icon Name="arrow-up" /></StilButton>
+                                    <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" Disabled="index == draft.Points.Count - 1" aria-label="@($"Flytta punkt {number} nedåt")" OnClick="() => MovePoint(index, 1)"><Icon Name="arrow-down" /></StilButton>
+                                    <StilButton IconOnly="true" Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" aria-label="@($"Ta bort punkt {number}")" OnClick="() => RemovePoint(point)"><Icon Name="trash-2" /></StilButton>
+                                </div>
+                                <div class="line-point-fields">
+                                    <div class="stil-field">
+                                        <label class="stil-label" for="@($"a-{point.Id}")">Från A (m)</label>
+                                        <InputNumber id="@($"a-{point.Id}")" class="stil-input" @bind-Value="point.DistanceA" min="0" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv med siffror." />
+                                    </div>
+                                    <div class="stil-field">
+                                        <label class="stil-label" for="@($"b-{point.Id}")">Från B (m)</label>
+                                        <InputNumber id="@($"b-{point.Id}")" class="stil-input" @bind-Value="point.DistanceB" min="0" max="500" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv med siffror." />
+                                    </div>
+                                    <div class="stil-field">
+                                        <label class="stil-label" for="@($"depth-{point.Id}")">Djup (cm)</label>
+                                        <InputNumber id="@($"depth-{point.Id}")" class="stil-input" @bind-Value="point.DepthCm" min="0" max="1000" step="1" inputmode="numeric" ParsingErrorMessage="Skriv hela centimeter." />
+                                    </div>
+                                    <div class="stil-field">
+                                        <label class="stil-label" for="@($"side-{point.Id}")">Sida om A–B</label>
+                                        <InputSelect id="@($"side-{point.Id}")" class="stil-select" @bind-Value="point.Side">
+                                            @foreach (var side in Enum.GetValues<LineSide>())
+                                            {
+                                                <option value="@side">@LineText.Side(side)</option>
+                                            }
+                                        </InputSelect>
+                                    </div>
+                                    <div class="stil-field line-point-note">
+                                        <label class="stil-label" for="@($"note-{point.Id}")">Anteckning (valfritt)</label>
+                                        <InputText id="@($"note-{point.Id}")" class="stil-input" @bind-Value="point.Note" placeholder="Ex. svänger vid häcken" maxlength="120" autocomplete="off" />
+                                    </div>
+                                </div>
+                                @if (LineText.Problem(LineGeometry.Place(draft.Baseline, point)) is { } problem)
+                                {
+                                    <p class="line-problem" role="status">@problem</p>
+                                }
+                            </li>
+                        }
+                    </ol>
+                    @if (draft.Points.Count < BuriedLine.MaxPoints)
+                    {
+                        <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Outline" OnClick="AddPoint"><Icon Name="plus" /> Lägg till punkt</StilButton>
+                    }
+                </div>
+            </div>
+        }
+    </section>
 
     @if (saveError is not null)
     {
@@ -179,6 +212,7 @@
     private ValidationMessageStore messages = null!;
     private Guid? selectedId;
     private int photoInputs;
+    private bool showMeasures;
     private bool isChanged;
     private bool isSaved;
     private bool isSaving;
@@ -206,11 +240,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (Line is null)
-        {
-            draft.Points.AddRange([new(), new()]);
-        }
-        else
+        if (Line is not null)
         {
             draft.Id = Line.Id;
             draft.Name = Line.Name;
@@ -218,6 +248,8 @@
             draft.Date = Line.Date;
             draft.Pipe = Line.Pipe;
             draft.Contents = Line.Contents;
+            draft.LengthMeters = Line.LengthMeters;
+            draft.Depth = Line.Depth;
             draft.Notes = Line.Notes;
             draft.FixedPointA = Line.FixedPointA;
             draft.FixedPointB = Line.FixedPointB;
@@ -231,6 +263,7 @@
                 DepthCm = point.DepthCm,
                 Note = point.Note
             }));
+            showMeasures = Line.Points.Count > 0 || Line.Baseline.HasValue;
         }
 
         editContext = new EditContext(draft);
@@ -271,6 +304,12 @@
         {
             context.PreventNavigation();
         }
+    }
+
+    private void ShowMeasures()
+    {
+        showMeasures = true;
+        draft.Points.AddRange([new(), new()]);
     }
 
     private void AddPoint()
@@ -335,7 +374,8 @@
                     continue;
                 }
 
-                photos.Add(new PhotoEdit(image));
+                // The first one opens for drawing at once.
+                photos.Add(new PhotoEdit(image) { Mode = photos.All(photo => photo.Mode == PhotoMode.View) ? PhotoMode.Route : PhotoMode.View });
                 isChanged = true;
                 StateHasChanged();
             }
@@ -361,6 +401,8 @@
             Date = draft.Date,
             Pipe = draft.Pipe?.Trim() ?? string.Empty,
             Contents = draft.Contents?.Trim() ?? string.Empty,
+            LengthMeters = draft.LengthMeters,
+            Depth = draft.Depth?.Trim() ?? string.Empty,
             Notes = draft.Notes?.Trim() ?? string.Empty,
             FixedPointA = draft.FixedPointA?.Trim() ?? string.Empty,
             FixedPointB = draft.FixedPointB?.Trim() ?? string.Empty,
@@ -406,6 +448,13 @@
         }
     }
 
+    private enum PhotoMode
+    {
+        View,
+        Route,
+        Marks
+    }
+
     private sealed record PreparedPhoto(string DataUrl, int Width, int Height);
 
     private sealed class PhotoEdit
@@ -443,7 +492,7 @@
 
         public string Caption { get; set; } = string.Empty;
 
-        public bool IsOpen { get; set; }
+        public PhotoMode Mode { get; set; }
 
         public StilDrawing? Marks
         {

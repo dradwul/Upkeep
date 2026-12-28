@@ -55,7 +55,7 @@ and mark individual steps complete without confusing the task with its history.
 
 - [x] Record a cable or pipe with points measured from two fixed points, depth,
   and notes, and draw it to scale.
-- [x] Mark the route on photos, and store photos where there is room for them.
+- [x] Draw the route on photos, under and above ground, and store photos where there is room for them.
 - [x] Include lines and their photos in the backup.
 - [ ] Move the photos of log entries to the same storage, so that they can be
   larger than 2 MB in total.

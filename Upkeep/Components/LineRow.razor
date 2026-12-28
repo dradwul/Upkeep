@@ -9,10 +9,40 @@
     <div class="line-panel" id="@($"line-{Line.Id}")" hidden="@(!isOpen)">
         @if (isOpen)
         {
+            @if (photosFailed)
+            {
+                <StilAlert Variant="StilVariant.Danger">Fotona kunde inte läsas. Stäng och öppna ledningen för att försöka igen.</StilAlert>
+            }
+            else if (photos is not null)
+            {
+                <div class="line-photos">
+                    @foreach (var photo in Line.Photos)
+                    {
+                        <figure @key="photo.Id">
+                            @if (photos.FirstOrDefault(item => item.Id == photo.Id) is { } content)
+                            {
+                                <button type="button" class="line-photo-button" aria-label="@($"Visa större: {(photo.Caption.Length > 0 ? photo.Caption : "foto")}")" @onclick="() => Enlarge(photo, content)">
+                                    <MarkedPhoto Photo="photo" Content="content" />
+                                </button>
+                            }
+                            else
+                            {
+                                <p class="line-photo-missing">Fotot finns inte på den här enheten.</p>
+                            }
+                            @if (photo.Caption.Length > 0)
+                            {
+                                <figcaption>@photo.Caption</figcaption>
+                            }
+                        </figure>
+                    }
+                </div>
+            }
             <dl class="line-facts">
                 @Fact("Lagd", Line.Date?.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("sv-SE")))
                 @Fact("Rör", Line.Pipe)
                 @Fact("Innehåll", Line.Contents)
+                @Fact("Längd", Line.LengthMeters is { } length ? LineText.Meters(length) : null)
+                @Fact("Djup", Line.Depth)
                 @Fact("Fast punkt A", Line.FixedPointA)
                 @Fact("Fast punkt B", Line.FixedPointB)
                 @Fact("Mellan A och B", Line.Baseline is { } baseline ? LineText.Meters(baseline) : null)
@@ -50,34 +80,6 @@
                         </table>
                         <p class="line-help">Mät avståndet från A och från B. Punkten ligger där de möts. Tryck på en punkt för att se den på kartan.</p>
                     </div>
-                </div>
-            }
-            @if (photosFailed)
-            {
-                <StilAlert Variant="StilVariant.Danger">Fotona kunde inte läsas. Stäng och öppna ledningen för att försöka igen.</StilAlert>
-            }
-            else if (photos is not null)
-            {
-                <div class="line-photos">
-                    @foreach (var photo in Line.Photos)
-                    {
-                        <figure @key="photo.Id">
-                            @if (photos.FirstOrDefault(item => item.Id == photo.Id) is { } content)
-                            {
-                                <button type="button" class="line-photo-button" aria-label="@($"Visa större: {(photo.Caption.Length > 0 ? photo.Caption : "foto")}")" @onclick="() => Enlarge(photo, content)">
-                                    <MarkedPhoto Photo="photo" Content="content" />
-                                </button>
-                            }
-                            else
-                            {
-                                <p class="line-photo-missing">Fotot finns inte på den här enheten.</p>
-                            }
-                            @if (photo.Caption.Length > 0)
-                            {
-                                <figcaption>@photo.Caption</figcaption>
-                            }
-                        </figure>
-                    }
                 </div>
             }
             <div class="stil-cluster stil-gap-2">

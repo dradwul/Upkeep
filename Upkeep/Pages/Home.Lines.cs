@@ -127,7 +127,7 @@ public partial class Home
     private static string DescribeLines(int count) => count == 1 ? "1 ledning" : $"{count} ledningar";
 
     private static IEnumerable<string> GetLineTexts(BuriedLine line) =>
-        [line.Name, LineText.Type(line.Type), line.Pipe, line.Contents, line.Notes, line.FixedPointA, line.FixedPointB,
+        [line.Name, LineText.Type(line.Type), line.Pipe, line.Contents, line.Depth, line.Notes, line.FixedPointA, line.FixedPointB,
             .. line.Points.Select(point => point.Note), .. line.Photos.Select(photo => photo.Caption)];
 
     /// <summary>
@@ -183,6 +183,7 @@ public partial class Home
     private static bool IsValidLine(BuriedLine line, HashSet<Guid> photoIds) =>
         line.Id != Guid.Empty && !string.IsNullOrWhiteSpace(line.Name) && line.Name.Length <= 80 && Enum.IsDefined(line.Type) &&
         line.Pipe is { Length: <= 80 } && line.Contents is { Length: <= 120 } && line.Notes is { Length: <= 1000 } &&
+        line.Depth is { Length: <= 80 } && line.LengthMeters is null or (>= 0 and <= 10000) &&
         line.FixedPointA is { Length: <= 80 } && line.FixedPointB is { Length: <= 80 } &&
         line.Baseline is null or (> 0 and <= 500) &&
         line.Points is { Count: <= BuriedLine.MaxPoints } && line.Photos is { Count: <= BuriedLine.MaxPhotos } &&

@@ -44,6 +44,90 @@ const upkeepPhotos = {
 
 window.upkeep = {
     photos: upkeepPhotos,
+    // Taps and strokes on a photo for RouteDrawing.razor, as shares of the photo's width and height.
+    drawRoute(host, reference) {
+        const live = host.querySelector(".route-live");
+        let gesture = null;
+        const at = event => {
+            const box = host.getBoundingClientRect();
+            const share = value => Math.min(1, Math.max(0, value));
+            return [share((event.clientX - box.left) / box.width), share((event.clientY - box.top) / box.height)];
+        };
+        const handleAt = event => {
+            let found = -1;
+            let closest = event.pointerType === "mouse" ? 10 : 20;
+            for (const handle of host.querySelectorAll(".route-handle")) {
+                const box = handle.getBoundingClientRect();
+                const distance = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
+                if (distance < closest) {
+                    [found, closest] = [Number(handle.dataset.index), distance];
+                }
+            }
+            return found;
+        };
+        const stop = () => {
+            gesture = null;
+            live.setAttribute("points", "");
+        };
+        const move = isLast => {
+            reference.invokeMethodAsync("OnMove", gesture.index, ...gesture.place, !gesture.sent, isLast);
+            gesture.sent = true;
+        };
+
+        host.addEventListener("pointerdown", event => {
+            if (gesture) {
+                // A second finger zooms, so the first one was not drawing.
+                if (gesture.sent) {
+                    move(true);
+                }
+                stop();
+                return;
+            }
+            if (event.isPrimary && event.button === 0) {
+                host.setPointerCapture(event.pointerId);
+                const index = handleAt(event);
+                // Only a point that is already selected is moved, so that a drag from the last point goes on along the line.
+                const isMoving = index >= 0 && host.querySelector(`.route-handle[data-index="${index}"]`).classList.contains("is-selected");
+                gesture = { id: event.pointerId, index, isMoving, x: event.clientX, y: event.clientY, place: at(event), places: [at(event)] };
+            }
+        });
+        host.addEventListener("pointermove", event => {
+            if (event.pointerId !== gesture?.id || (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 8)) {
+                return;
+            }
+
+            gesture.moved = true;
+            gesture.place = at(event);
+            if (gesture.isMoving) {
+                move(false);
+                return;
+            }
+            gesture.places.push(gesture.place);
+            live.setAttribute("points", gesture.places.map(place => place.join()).join(" "));
+        });
+        host.addEventListener("pointerup", event => {
+            if (event.pointerId !== gesture?.id) {
+                return;
+            }
+
+            if (gesture.moved) {
+                gesture.isMoving ? move(true) : reference.invokeMethodAsync("OnStroke", gesture.places.flat());
+            } else if (gesture.index >= 0) {
+                reference.invokeMethodAsync("OnSelect", gesture.index);
+            } else {
+                reference.invokeMethodAsync("OnTap", ...gesture.place);
+            }
+            stop();
+        });
+        host.addEventListener("pointercancel", event => {
+            if (event.pointerId === gesture?.id) {
+                if (gesture.sent) {
+                    move(true);
+                }
+                stop();
+            }
+        });
+    },
     // Before Blazor starts, so that every page opens in the chosen theme.
     applyTheme() {
         const theme = localStorage.getItem("upkeep-theme") === "dark" ? "dark" : "light";

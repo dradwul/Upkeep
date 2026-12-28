@@ -45,7 +45,11 @@ public static class LineText
     public static string Summary(BuriedLine line)
     {
         var parts = new List<string> { Type(line.Type) };
-        if (LineGeometry.Length(line) is { } length)
+        if (line.LengthMeters is { } known)
+        {
+            parts.Add(Meters(known));
+        }
+        else if (LineGeometry.Length(line) is { } length)
         {
             parts.Add(Meters(length));
         }
