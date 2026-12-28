@@ -144,9 +144,39 @@ credentials in the Blazor WebAssembly client. Verify current plan limits,
 persistence, backups, and data-region requirements at implementation time.
 
 **Recommended next step:** first complete Phases 1 and 2 locally with
-versioned export/import migration. In parallel, check the exact MonsterASP plan
-for persistent SQLite or SQL Server support. Choose the shared backend only
-after that check; keep authentication and authorization on the server.
+versioned export/import migration. The MonsterASP plans have been checked, see
+"Later: Move to an own domain and hosting". Keep authentication and
+authorization on the server.
+
+## Later: Move to an own domain and hosting
+
+Upkeep stays on GitHub Pages for now. Move before anything is sold, since GitHub
+Pages may not be used to run an online business, or when a backend is needed.
+
+Prices per year without VAT, checked 2026-12-23:
+
+| Option | Web and API | SQL Server database | `.se` domain at Hostup | Total |
+| --- | --- | --- | --- | --- |
+| MonsterASP Premium Single | EUR 23.40 the first year, then EUR 30 | Included, 2 of 2 GB each | SEK 99 the first year, then SEK 169 | About SEK 510 |
+| Azure (B1 Linux and SQL Basic) | About SEK 1,610 | About SEK 600, 2 GB | The same | About SEK 2,400 |
+
+**Current choice:** MonsterASP Premium Single with the domain at Hostup. Both
+options run SQL Server and work with SSMS, so moving to Azure later is possible.
+The free MonsterASP plan does not allow commercial use, production personal data,
+or an own domain.
+
+- [ ] Decide the name before buying the domain; UpKeep is already the name of a
+  maintenance system for companies.
+- [ ] Buy the domain and check the prices again.
+- [ ] Publish the static app first, with `index.html` for every address,
+  including `/plus`, and the right base path. Add the database only when a
+  feature needs it.
+- [ ] Help existing users move. Browser storage belongs to the address, so data
+  does not follow: show a notice in the old app with a backup to restore at the
+  new address, and keep the old address up for a while.
+- [ ] Store photos as files instead of in the 2 GB database.
+- [ ] Take an own weekly database backup; the host's daily backups come without a
+  guarantee.
 
 ## Later: Push notifications
 
