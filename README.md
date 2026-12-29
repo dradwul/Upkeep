@@ -30,6 +30,8 @@ The page `/plus` describes Upkeep Plus, a paid version that is not built yet, an
 
 Use **Verktyg** > **Ladda ner kalenderfil** to export scheduled follow-ups as a timestamped `.ics` file, including daily, monthly, or yearly recurrence rules and a calendar alarm. Import the file into your phone's calendar app to receive its notifications. This is a one-time export, not a live calendar sync: export and import the file again when you change schedules. Reminder delivery depends on the calendar app's import and notification settings. Backup, CSV, restore, and sample-data actions are also grouped under **Verktyg**.
 
+The overview reminds about a backup when something has changed and the latest one is more than 30 days old, or when there has been none a week after the first change. The reminder can be postponed for a week, and **Verktyg** shows the date of the latest backup. The rule is in `Models/BackupStatus.cs`, and the dates are stored in the browser under `upkeep-backup`. The app knows that a file was downloaded, not that it was kept. The first time something is saved during a visit, the app also asks the browser not to clear its data when the device runs low on space.
+
 When a newer published PWA version is ready, the app displays a small **Ladda om** prompt. Selecting it activates the waiting service worker and reloads Upkeep. There is no permanent version number on the dashboard; the prompt appears only when an update is available. See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 See [ROADMAP.md](ROADMAP.md) for planned task workflow, recurrence, interface, and

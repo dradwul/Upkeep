@@ -19,6 +19,10 @@
                     <ChildContent>
                         <StilDropdownItem OnClick="OpenStarter"><Icon Name="house" /> Färdigt underhållsschema</StilDropdownItem>
                         <StilDropdownItem OnClick="ExportBackup"><Icon Name="download" /> Exportera backup</StilDropdownItem>
+                        @if (backupStatus.BackedUpOn is { } backedUpOn)
+                        {
+                            <p class="menu-help">Senaste backup: @backedUpOn.ToString("d MMM yyyy", SwedishCulture)</p>
+                        }
                         @if (HasLogEntries)
                         {
                             <StilDropdownItem OnClick="ExportCsv"><Icon Name="file-spreadsheet" /> Exportera CSV</StilDropdownItem>
@@ -142,6 +146,23 @@
 
             <div class="stil-grid overview-grid">
                 <div class="stil-col-12 stil-col-md-8">
+                    @if (HasOwnData && backupStatus.IsDue(today))
+                    {
+                        <section class="overview-offer" aria-label="Påminnelse om backup">
+                            @if (backupStatus.BackedUpOn is { } latestBackup)
+                            {
+                                <p><strong>Dags att ta en ny backup.</strong> Den senaste är från @latestBackup.ToString("d MMM yyyy", SwedishCulture), och du har ändrat saker sedan dess.</p>
+                            }
+                            else
+                            {
+                                <p><strong>Dags att ta en backup.</strong> Allt du har lagt in finns bara i den här webbläsaren.</p>
+                            }
+                            <div class="stil-cluster stil-gap-2">
+                                <StilButton Size="StilSize.Small" OnClick="ExportBackup">Exportera backup</StilButton>
+                                <StilButton Size="StilSize.Small" Variant="StilVariant.Secondary" Appearance="StilButtonAppearance.Ghost" OnClick="PostponeBackup">Påminn om en vecka</StilButton>
+                            </div>
+                        </section>
+                    }
                     @if (categories.Count > 0)
                     {
                         <form class="quick-add" aria-label="Lägg till uppgift" @onsubmit="AddQuickTask">
@@ -175,7 +196,7 @@
 
                     @if (ShowStarterOffer)
                     {
-                        <div class="starter-offer">
+                        <div class="overview-offer">
                             <p><strong>Har du hus eller bil?</strong> Lägg in ett färdigt underhållsschema och ändra det som inte passar.</p>
                             <div class="stil-cluster stil-gap-2">
                                 <StilButton Size="StilSize.Small" OnClick="OpenStarter">Välj schema</StilButton>
@@ -803,6 +824,7 @@
     {
         categories = (await LogService.GetCategoriesAsync()).ToList();
         debts = await LogService.GetDebtsAsync();
+        await LoadBackupStatus();
         isStarterDismissed = await JS.InvokeAsync<string?>("localStorage.getItem", StarterDismissedStorageKey) is not null;
         if (MigrateLegacyRepeatIntervals(categories))
         {
@@ -2337,6 +2359,7 @@
             var json = JsonSerializer.Serialize(backup, BackupJsonOptions);
             var filename = $"upkeep-backup-{DateTime.Now:yyyy-MM-dd}.json";
             await JS.InvokeVoidAsync("upkeep.downloadFile", filename, json);
+            await SetBackedUp(DateOnly.FromDateTime(DateTime.Today));
             var missing = photoIds.Count - backup.LinePhotos.Count;
             SetBackupMessage(missing == 0
                 ? "Säkerhetskopian laddades ner."
@@ -2619,6 +2642,11 @@
             categories = backup.Categories;
             await DeletePhotos(replacedPhotoIds.Except(GetPhotoIds(categories.SelectMany(GetLines))));
             completedTask = null;
+            if (backup.Debts is not null || debts.Count == 0)
+            {
+                // Otherwise the debts that were kept are not in the file.
+                await SetBackedUp(DateOnly.FromDateTime(backup.CreatedAtUtc.LocalDateTime));
+            }
             ShowCategory(null);
             SetBackupMessage("Säkerhetskopian återställdes.");
         }

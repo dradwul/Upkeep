@@ -8,7 +8,9 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
 {
     private const string StorageKey = "upkeep-data";
     private const string DebtsStorageKey = "upkeep-debts";
+    private const string BackupStorageKey = "upkeep-backup";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private BackupStatus? backupStatus;
 
     public async Task<IReadOnlyList<Category>> GetCategoriesAsync()
     {
@@ -19,21 +21,21 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
                 ?? throw new InvalidDataException("Upkeep data in local storage could not be read.");
             if (UpgradeSampleDataMarkers(categories))
             {
-                await SaveCategoriesAsync(categories);
+                await StoreAsync(StorageKey, categories);
             }
             return categories;
         }
 
         var sampleCategories = CreateSampleData();
         UpgradeSampleDataMarkers(sampleCategories);
-        await SaveCategoriesAsync(sampleCategories);
+        await StoreAsync(StorageKey, sampleCategories);
         return sampleCategories;
     }
 
     public async Task SaveCategoriesAsync(IEnumerable<Category> categories)
     {
-        var serializedData = JsonSerializer.Serialize(categories, JsonOptions);
-        await jsRuntime.InvokeVoidAsync("localStorage.setItem", StorageKey, serializedData);
+        await StoreAsync(StorageKey, categories);
+        await SetChangedAsync();
     }
 
     public async Task<List<Debt>> GetDebtsAsync()
@@ -47,8 +49,8 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
 
     public async Task SaveDebtsAsync(IEnumerable<Debt> debts)
     {
-        var serializedData = JsonSerializer.Serialize(debts, JsonOptions);
-        await jsRuntime.InvokeVoidAsync("localStorage.setItem", DebtsStorageKey, serializedData);
+        await StoreAsync(DebtsStorageKey, debts);
+        await SetChangedAsync();
     }
 
     public async Task<List<StoredPhoto>> GetPhotosAsync(IEnumerable<Guid> ids) =>
@@ -59,6 +61,58 @@ public sealed class LocalStorageLogService(IJSRuntime jsRuntime) : ILogService
 
     public async Task DeletePhotosAsync(IEnumerable<Guid> ids) =>
         await jsRuntime.InvokeVoidAsync("upkeep.photos.remove", ids);
+
+    public async Task<BackupStatus> GetBackupStatusAsync()
+    {
+        if (backupStatus is null)
+        {
+            var storedData = await jsRuntime.InvokeAsync<string?>("localStorage.getItem", BackupStorageKey);
+            try
+            {
+                backupStatus = storedData is null ? null : JsonSerializer.Deserialize<BackupStatus>(storedData, JsonOptions);
+            }
+            catch (JsonException)
+            {
+                // Only a reminder depends on it, so it must not stop the app.
+            }
+            backupStatus ??= new BackupStatus();
+        }
+
+        return backupStatus;
+    }
+
+    public async Task SaveBackupStatusAsync()
+    {
+        try
+        {
+            await StoreAsync(BackupStorageKey, await GetBackupStatusAsync());
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    private async Task SetChangedAsync()
+    {
+        try
+        {
+            await jsRuntime.InvokeVoidAsync("upkeep.keepData");
+        }
+        catch (JSException)
+        {
+            // The data is already saved.
+        }
+
+        var status = await GetBackupStatusAsync();
+        if (status.ChangedOn is null)
+        {
+            status.ChangedOn = DateOnly.FromDateTime(DateTime.Today);
+            await SaveBackupStatusAsync();
+        }
+    }
+
+    private async Task StoreAsync<T>(string key, T data) =>
+        await jsRuntime.InvokeVoidAsync("localStorage.setItem", key, JsonSerializer.Serialize(data, JsonOptions));
 
     private static List<Category> CreateSampleData() =>
     [

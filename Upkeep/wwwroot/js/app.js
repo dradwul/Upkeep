@@ -31,8 +31,7 @@ const upkeepPhotos = {
             return;
         }
 
-        // Asks the browser not to clear the data when the device runs low on space.
-        navigator.storage?.persist?.().catch(() => { });
+        window.upkeep.keepData();
         await upkeepPhotos.run("readwrite", store => photos.map(photo => store.put(photo)));
     },
     async remove(ids) {
@@ -41,6 +40,8 @@ const upkeepPhotos = {
         }
     }
 };
+
+let isKeepDataAsked = false;
 
 window.upkeep = {
     photos: upkeepPhotos,
@@ -127,6 +128,18 @@ window.upkeep = {
                 stop();
             }
         });
+    },
+    // Asks the browser, once per visit, not to clear the data when the device runs low on space.
+    // Nothing waits for the answer, since some browsers ask the user.
+    keepData() {
+        if (isKeepDataAsked) {
+            return;
+        }
+
+        isKeepDataAsked = true;
+        navigator.storage?.persisted?.()
+            .then(isKept => isKept || navigator.storage.persist())
+            .catch(() => { });
     },
     // Before Blazor starts, so that every page opens in the chosen theme.
     applyTheme() {

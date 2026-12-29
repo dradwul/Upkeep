@@ -19,4 +19,10 @@ public interface ILogService
     Task SavePhotosAsync(IEnumerable<StoredPhoto> photos);
 
     Task DeletePhotosAsync(IEnumerable<Guid> ids);
+
+    /// <summary>Always the same object. Saving categories or debts sets when they were changed.</summary>
+    Task<BackupStatus> GetBackupStatusAsync();
+
+    /// <summary>Never fails: full storage only means that the reminder is wrong the next time the app is opened.</summary>
+    Task SaveBackupStatusAsync();
 }

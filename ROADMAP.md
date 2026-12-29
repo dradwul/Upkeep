@@ -25,12 +25,13 @@ here before building anything new.
 
 Everything is stored in one browser on one device, so this is the largest risk.
 
-- [ ] Remember when the last backup was exported, and show it under **Verktyg**.
-- [ ] Show a reminder on the overview when there are changes and the last backup
+- [x] Remember when the last backup was exported, and show it under **Verktyg**.
+- [x] Show a reminder on the overview when there are changes and the last backup
   is more than 30 days old, with a button that exports one. Allow it to be
   postponed.
-- [ ] Ask the browser to keep the data from the first saved task. Today it is
-  only asked when photos of lines are saved.
+- [x] Ask the browser to keep the data from the first saved task.
+- [ ] Refuse a file that is not a backup. Any other JSON file is now restored as an
+  empty backup, which replaces everything after the question is confirmed.
 
 ### 2. Repeat on a weekday
 
