@@ -4,6 +4,73 @@ This roadmap is based on the current local-first Blazor PWA and the family's
 maintenance workflow. The phases are ordered by dependency; implementation
 should be split into small, independently verifiable commits.
 
+## Next updates
+
+Suggested order, updated 2026-12-29. Each one is a branch of its own that can be
+published by itself. The phases below hold the background.
+
+### First: try the app on a phone
+
+The form, the overview, the category page, and the search were rebuilt in
+December 2026 and have only been tested in a desktop browser. Fix what turns up
+here before building anything new.
+
+- [ ] The prompt **Ladda om** appears after a release, and gives the new version.
+- [ ] Add a task on the overview, tick it, and undo.
+- [ ] Complete a recurring task with **Registrera utfört**, and add a photo.
+- [ ] Draw a line in the ground on a photo with a finger, with a photo taken by
+  the camera.
+
+### 1. Remind about backups
+
+Everything is stored in one browser on one device, so this is the largest risk.
+
+- [ ] Remember when the last backup was exported, and show it under **Verktyg**.
+- [ ] Show a reminder on the overview when there are changes and the last backup
+  is more than 30 days old, with a button that exports one. Allow it to be
+  postponed.
+- [ ] Ask the browser to keep the data from the first saved task. Today it is
+  only asked when photos of lines are saved.
+
+### 2. Repeat on a weekday
+
+- [ ] Build Phase 3, for example every Tuesday, or every four months on a Sunday.
+  Decide the weekday rule first.
+- [ ] Add every week and every other week to the choices under **Upprepas**.
+
+### 3. Show only the fields that matter
+
+- [ ] Show mileage for cars only, and keep values that are already saved. Today
+  the form asks for it on every asset, also a house.
+- [ ] Decide which types need brand, model, and specifications.
+
+### 4. Better photos on tasks and events
+
+- [ ] Move them to the same storage as the photos of lines (see Phase 2c). This
+  changes the backup format, so test older backups.
+- [ ] Open a photo larger inside the app. It is now a `data:` link in a new tab,
+  which browsers may block; check this first.
+
+### 5. The same dialogs everywhere
+
+- [ ] Use Stil's dialog for the category, information, and asset forms, as for
+  tasks and debts.
+- [ ] Replace the browser's own question before something is deleted, and
+  consider undo for a deleted task or event.
+- [ ] In Stil: ignore a close event that arrives after the dialog has been opened
+  again. It can leave an empty dialog that blocks the page. This has only been
+  seen in a browser that did not redraw the page.
+
+### 6. Automated tests
+
+There is no test project yet; everything is tested by hand.
+
+- [ ] Test the dates of recurring tasks, and the restore of every backup version.
+  This needs new packages, so decide on them first.
+
+Larger steps that need a decision, not only time: an own domain and hosting,
+sharing within the family (Phase 7), and push notifications.
+
 ## Phase 1: Make tasks and completion history clear
 
 Address requests 1 and 3.
@@ -71,7 +138,7 @@ Address request 4.
   rule: use the first selected weekday on or after the calculated recurrence
   date. “Nearest weekday” can mean either before or after and should not be
   implied without an explicit choice.
-- [ ] Show the calculated next occurrence in the form before saving.
+- [x] Show the calculated next occurrence in the form before saving.
 - [ ] Apply the same rule to the dashboard and calendar export.
 
 **Acceptance:** [ ] Date calculations behave consistently across month
@@ -84,16 +151,16 @@ Address requests 5, 6, and 7.
 - [x] Put event filters in a compact disclosure/popover that can be opened and
   closed, including on mobile; show when filters are active and provide a clear
   reset action.
-- [ ] Filter by the date a task is due, not only the date maintenance was recorded.
-- [ ] Default the list to due date, with upcoming work before completed historical
-  entries; make the ordering visible and selectable.
+- [x] List open tasks by the date they are due, before and apart from the history.
+  The filters and the order apply to the history only, so a filter by due date
+  is no longer needed.
 - [ ] Allow categories and subcategories to collapse and expand, remembering the
   user's choices where practical.
 - [ ] Add an adjustable “upcoming soon” indicator threshold, such as one week.
   Keep the threshold separate from overdue status and make its scope clear
   (recommended: a single user preference initially).
 
-**Acceptance:** [ ] Filters do not consume permanent screen space, work on
+**Acceptance:** [x] Filters do not consume permanent screen space, work on
 touch screens, and do not hide overdue or undated open tasks unexpectedly.
 
 ## Phase 5: Keep entry forms relevant and improve validation
@@ -153,10 +220,8 @@ per-household access control, or conflict handling. Never put database
 credentials in the Blazor WebAssembly client. Verify current plan limits,
 persistence, backups, and data-region requirements at implementation time.
 
-**Recommended next step:** first complete Phases 1 and 2 locally with
-versioned export/import migration. The MonsterASP plans have been checked, see
-"Later: Move to an own domain and hosting". Keep authentication and
-authorization on the server.
+The MonsterASP plans have been checked, see "Later: Move to an own domain and
+hosting". Keep authentication and authorization on the server.
 
 ## Later: Move to an own domain and hosting
 
@@ -212,7 +277,7 @@ ready, choose when to reload, and continue using the current version until then.
 - [ ] Keep JSON backup export/restore tested whenever the data model changes.
 - [ ] Preserve offline use and make storage/save failures visible.
 - [ ] Include responsive, keyboard, and screen-reader checks for new interactions.
-- [ ] Consider backup reminders, photo storage limits, and recovery before enabling
-  shared sync.
+- [ ] Consider photo storage limits and recovery before enabling shared sync. Backup
+  reminders are under "Next updates".
 - [ ] Keep dates and recurrence rules consistent between the app and imported
   calendar files; document that calendar export is not live synchronization.
