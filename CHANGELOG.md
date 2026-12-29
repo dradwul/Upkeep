@@ -20,6 +20,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Fixed
 
+- Refuse to restore a JSON file that is not a backup. It was read as an empty backup and replaced everything.
 - Wrap long links and words in a task or an event, so that they no longer make the page wider than a phone.
 - Close the tools menu when tapping outside it and after choosing an action.
 - Set the GitHub Pages base path before publishing, so `index.html` matches its hash in the service worker manifest and the offline cache and update prompt can install. The workflow now stops if they differ.

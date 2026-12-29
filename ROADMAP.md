@@ -30,8 +30,7 @@ Everything is stored in one browser on one device, so this is the largest risk.
   is more than 30 days old, with a button that exports one. Allow it to be
   postponed.
 - [x] Ask the browser to keep the data from the first saved task.
-- [ ] Refuse a file that is not a backup. Any other JSON file is now restored as an
-  empty backup, which replaces everything after the question is confirmed.
+- [x] Refuse a file that is not a backup, instead of restoring it as an empty one.
 
 ### 2. Repeat on a weekday
 
