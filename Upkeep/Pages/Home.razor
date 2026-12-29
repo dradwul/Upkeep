@@ -766,6 +766,7 @@
     private const int MaxInstructionsPerEntry = 50;
     private const int MaxInstructionTextLength = 300;
     private const int HistoryLength = 10;
+    private const int CalendarYears = 3;
     private const int MaxPhotosPerEntry = 3;
     private const long MaxPhotoUploadSize = 12 * 1024 * 1024;
     private const int MaxPhotoDataUrlLength = 512 * 1024;
@@ -1244,26 +1245,6 @@
         }
 
         return changed;
-    }
-
-    private static string? GetCalendarRepeatRule(LogEntry entry)
-    {
-        if (!entry.RepeatIntervalValue.HasValue)
-        {
-            return null;
-        }
-
-        var value = entry.RepeatIntervalValue.Value;
-        return entry.RepeatIntervalUnit switch
-        {
-            RepeatIntervalUnit.Days => $"RRULE:FREQ=DAILY;INTERVAL={decimal.ToInt32(value)}",
-            RepeatIntervalUnit.Months => $"RRULE:FREQ=MONTHLY;INTERVAL={decimal.ToInt32(value)}",
-            RepeatIntervalUnit.Years when decimal.Truncate(value) == value =>
-                $"RRULE:FREQ=YEARLY;INTERVAL={decimal.ToInt32(value)}",
-            RepeatIntervalUnit.Years =>
-                $"RRULE:FREQ=MONTHLY;INTERVAL={decimal.ToInt32(value * 12)}",
-            _ => throw new InvalidDataException("Händelsen har en ogiltig upprepningsenhet.")
-        };
     }
 
     private bool HasEventFilters =>
@@ -1863,6 +1844,9 @@
             FollowUpDate = entry.FollowUpDate,
             RepeatIntervalValue = entry.RepeatIntervalValue,
             RepeatIntervalUnit = entry.RepeatIntervalUnit,
+            RepeatWeekday = entry.RepeatWeekday,
+            RepeatFrom = entry.RepeatFrom,
+            UnchangedDate = entry.FollowUpDate,
             Title = entry.Title,
             Notes = entry.Notes,
             Brand = entry.Brand ?? string.Empty,
@@ -2080,6 +2064,8 @@
                 nextTask.FollowUpDate = newLogEntry.FollowUpDate;
                 nextTask.RepeatIntervalValue = newLogEntry.RepeatIntervalValue;
                 nextTask.RepeatIntervalUnit = newLogEntry.RepeatIntervalUnit;
+                // Another date than the suggested one is only for the next time; after that the schedule goes on.
+                nextTask.RepeatFrom = taskTemplate.RepeatWeekday is null ? null : RepeatInterval.NextFrom(taskTemplate, newLogEntry.Date);
                 nextTask.RecurrenceSeriesId = entry.RecurrenceSeriesId ?? taskTemplate.Id;
                 nextTask.IsTask = true;
                 nextTask.IsCompleted = false;
@@ -2097,9 +2083,7 @@
         else
         {
             entry.Date = newLogEntry.Date;
-            entry.FollowUpDate = hasFollowUpDate ? newLogEntry.FollowUpDate : null;
-            entry.RepeatIntervalValue = hasFollowUpDate ? newLogEntry.RepeatIntervalValue : null;
-            entry.RepeatIntervalUnit = newLogEntry.RepeatIntervalUnit;
+            newLogEntry.ApplySchedule(entry);
             entry.RepeatIntervalMonths = null;
             entry.IsTask = newLogEntry.IsTask;
             entry.IsCompleted = editingLogEntry?.IsCompleted ?? false;
@@ -2248,6 +2232,8 @@
         CompletedDate = entry.CompletedDate,
         RepeatIntervalValue = entry.RepeatIntervalValue,
         RepeatIntervalUnit = entry.RepeatIntervalUnit,
+        RepeatWeekday = entry.RepeatWeekday,
+        RepeatFrom = entry.RepeatFrom,
         RecurrenceSeriesId = entry.RecurrenceSeriesId,
         RepeatIntervalMonths = entry.RepeatIntervalMonths,
         Title = entry.Title,
@@ -2271,6 +2257,8 @@
         destination.CompletedDate = source.CompletedDate;
         destination.RepeatIntervalValue = source.RepeatIntervalValue;
         destination.RepeatIntervalUnit = source.RepeatIntervalUnit;
+        destination.RepeatWeekday = source.RepeatWeekday;
+        destination.RepeatFrom = source.RepeatFrom;
         destination.RecurrenceSeriesId = source.RecurrenceSeriesId;
         destination.RepeatIntervalMonths = source.RepeatIntervalMonths;
         destination.Title = source.Title;
@@ -2401,6 +2389,7 @@
                 "METHOD:PUBLISH",
                 "X-WR-CALNAME:Upkeep - Underhåll"
             };
+            var today = DateOnly.FromDateTime(DateTime.Today);
             var stamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
 
             foreach (var category in categories)
@@ -2410,7 +2399,6 @@
                     foreach (var entry in subCategory.LogEntries.Where(entry =>
                         entry.IsTask && !entry.IsCompleted && entry.FollowUpDate.HasValue))
                     {
-                        var dueDate = entry.FollowUpDate!.Value;
                         var summary = $"{subCategory.PathIn(category)}: {entry.Title}";
                         var descriptionParts = new List<string>();
                         if (!string.IsNullOrWhiteSpace(entry.Notes))
@@ -2422,29 +2410,33 @@
                             descriptionParts.Add("Instruktioner:\n" + string.Join("\n", entry.Instructions.Select(instruction => "• " + instruction.Text)));
                         }
 
-                        calendarLines.AddRange(
-                        [
-                            "BEGIN:VEVENT",
-                            $"UID:{entry.Id:N}@upkeep.local",
-                            $"DTSTAMP:{stamp}",
-                            $"DTSTART;VALUE=DATE:{dueDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
-                            $"DTEND;VALUE=DATE:{dueDate.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
-                            $"SUMMARY:{EscapeCalendarText(summary)}",
-                            $"DESCRIPTION:{EscapeCalendarText(string.Join("\n\n", descriptionParts))}"
-                        ]);
-                        if (GetCalendarRepeatRule(entry) is { } repeatRule)
+                        foreach (var (date, rule) in RepeatInterval.CalendarEvents(entry, today, today.AddYears(CalendarYears)))
                         {
-                            calendarLines.Add(repeatRule);
+                            var day = date.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                            calendarLines.AddRange(
+                            [
+                                "BEGIN:VEVENT",
+                                $"UID:{entry.Id:N}{(date == entry.FollowUpDate ? "" : $"-{day}")}@upkeep.local",
+                                $"DTSTAMP:{stamp}",
+                                $"DTSTART;VALUE=DATE:{day}",
+                                $"DTEND;VALUE=DATE:{date.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
+                                $"SUMMARY:{EscapeCalendarText(summary)}",
+                                $"DESCRIPTION:{EscapeCalendarText(string.Join("\n\n", descriptionParts))}"
+                            ]);
+                            if (rule is not null)
+                            {
+                                calendarLines.Add(rule);
+                            }
+                            calendarLines.AddRange(
+                            [
+                                "BEGIN:VALARM",
+                                "ACTION:DISPLAY",
+                                "TRIGGER:PT0M",
+                                $"DESCRIPTION:{EscapeCalendarText(summary)}",
+                                "END:VALARM",
+                                "END:VEVENT"
+                            ]);
                         }
-                        calendarLines.AddRange(
-                        [
-                            "BEGIN:VALARM",
-                            "ACTION:DISPLAY",
-                            "TRIGGER:PT0M",
-                            $"DESCRIPTION:{EscapeCalendarText(summary)}",
-                            "END:VALARM",
-                            "END:VEVENT"
-                        ]);
                     }
                 }
             }
@@ -2774,6 +2766,9 @@
                         entry.Notes?.Length > 2000 || entry.Brand?.Length > 80 || entry.Model?.Length > 80 ||
                         entry.Specifications?.Length > 300 || entry.Cost < 0 || entry.Mileage < 0 ||
                         !Enum.IsDefined(entry.RepeatIntervalUnit) ||
+                        (entry.RepeatWeekday is { } weekday &&
+                            (!Enum.IsDefined(weekday) || !entry.RepeatIntervalValue.HasValue || entry.RepeatIntervalUnit == RepeatIntervalUnit.Days)) ||
+                        (entry.RepeatFrom.HasValue && !entry.RepeatWeekday.HasValue) ||
                         (entry.RepeatIntervalMonths.HasValue &&
                             (entry.RepeatIntervalMonths is < 1 or > 120 ||
                              (!isLegacyFormat && !entry.FollowUpDate.HasValue))) ||

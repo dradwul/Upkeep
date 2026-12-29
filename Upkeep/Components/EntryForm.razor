@@ -53,11 +53,11 @@
             <div class="stil-field">
                 <label class="stil-label" for="entry-repeat">Upprepas</label>
                 <select id="entry-repeat" class="stil-select" value="@repeat" @onchange="args => ChooseRepeat((string)args.Value!)">
-                    <option value="0">Aldrig</option>
-                    <option value="1">Varje månad</option>
-                    <option value="3">Var 3:e månad</option>
-                    <option value="6">Var 6:e månad</option>
-                    <option value="12">Varje år</option>
+                    <option value="@NoRepeat">Aldrig</option>
+                    @foreach (var choice in Repeats)
+                    {
+                        <option value="@choice.Label">@choice.Label</option>
+                    }
                     <option value="@OwnRepeat">Eget intervall</option>
                 </select>
                 @if (repeat == OwnRepeat)
@@ -66,6 +66,7 @@
                         <InputNumber class="stil-input" aria-label="Antal" placeholder="Antal" @bind-Value="Input.RepeatIntervalValue" step="@(Input.RepeatIntervalUnit == RepeatIntervalUnit.Years ? "0.25" : "1")" inputmode="decimal" ParsingErrorMessage="Skriv antalet med siffror." />
                         <InputSelect class="stil-select" aria-label="Enhet" @bind-Value="Input.RepeatIntervalUnit">
                             <option value="@RepeatIntervalUnit.Days">dagar</option>
+                            <option value="@RepeatIntervalUnit.Weeks">veckor</option>
                             <option value="@RepeatIntervalUnit.Months">månader</option>
                             <option value="@RepeatIntervalUnit.Years">år</option>
                         </InputSelect>
@@ -73,6 +74,19 @@
                 }
                 <ValidationMessage For="@(() => Input.RepeatIntervalValue)" class="stil-field-error" />
             </div>
+            @if (repeat != NoRepeat && Input.RepeatIntervalUnit != RepeatIntervalUnit.Days)
+            {
+                <div class="stil-field">
+                    <label class="stil-label" for="entry-weekday">Veckodag</label>
+                    <InputSelect id="entry-weekday" class="stil-select" @bind-Value="Input.RepeatWeekday" @bind-Value:after="() => Input.UnchangedDate = null">
+                        <option value="">Spelar ingen roll</option>
+                        @foreach (var weekday in Weekdays)
+                        {
+                            <option value="@weekday">@SwedishCulture.TextInfo.ToTitleCase(SwedishCulture.DateTimeFormat.GetDayName(weekday))</option>
+                        }
+                    </InputSelect>
+                </div>
+            }
         }
         <p class="entry-summary" role="status">@Summary</p>
     }
@@ -190,7 +204,19 @@
 </EditForm>
 
 @code {
+    private const string NoRepeat = "none";
     private const string OwnRepeat = "own";
+    private static readonly (string Label, decimal Value, RepeatIntervalUnit Unit)[] Repeats =
+    [
+        ("Varje vecka", 1, RepeatIntervalUnit.Weeks),
+        ("Varannan vecka", 2, RepeatIntervalUnit.Weeks),
+        ("Varje månad", 1, RepeatIntervalUnit.Months),
+        ("Var 3:e månad", 3, RepeatIntervalUnit.Months),
+        ("Var 6:e månad", 6, RepeatIntervalUnit.Months),
+        ("Varje år", 1, RepeatIntervalUnit.Years)
+    ];
+    private static readonly DayOfWeek[] Weekdays =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
     private static readonly CultureInfo SwedishCulture = CultureInfo.GetCultureInfo("sv-SE");
     private static readonly (DateChoice, string)[] TaskDates =
         [(DateChoice.None, "Inget datum"), (DateChoice.Today, "I dag"), (DateChoice.NextWeek, "Nästa vecka"), (DateChoice.NextMonth, "Nästa månad"), (DateChoice.Own, "Eget datum")];
@@ -199,7 +225,7 @@
 
     private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private DateChoice date;
-    private string repeat = "0";
+    private string repeat = NoRepeat;
     private bool isMoreOpen;
     private bool isNextChanged;
 
@@ -263,14 +289,17 @@
     {
         get
         {
-            if (Input.FollowUpDate is not { } due)
+            if (Input.FollowUpDate is null)
             {
                 return date == DateChoice.None ? "Ligger kvar under Utan datum tills den är klar." : "Välj ett datum.";
             }
 
-            var text = $"Ska göras {Text(due)}.";
-            return Input.RepeatIntervalValue is { } value && RepeatInterval.IsValid(value, Input.RepeatIntervalUnit)
-                ? $"{text} Därefter {Text(RepeatInterval.Add(due, value, Input.RepeatIntervalUnit))}."
+            var entry = new LogEntry();
+            Input.ApplySchedule(entry);
+            var due = entry.FollowUpDate!.Value;
+            var text = $"Ska göras {Text(due, entry.RepeatWeekday.HasValue)}.";
+            return entry.RepeatIntervalValue.HasValue && RepeatInterval.IsValid(entry.RepeatIntervalValue, entry.RepeatIntervalUnit)
+                ? $"{text} Därefter {Text(RepeatInterval.Next(entry, due)!.Value, entry.RepeatWeekday.HasValue)}."
                 : text;
         }
     }
@@ -278,12 +307,13 @@
     protected override void OnInitialized()
     {
         isKindOpen = !Input.IsCompleted && Input.RepeatIntervalValue is null;
-        repeat = Input.RepeatIntervalValue is not { } value ? "0" : Input.RepeatIntervalUnit switch
+        var (value, unit) = (Input.RepeatIntervalValue, Input.RepeatIntervalUnit) switch
         {
-            RepeatIntervalUnit.Months when value is 1 or 3 or 6 or 12 => value.ToString("0", CultureInfo.InvariantCulture),
-            RepeatIntervalUnit.Years when value is 0.25m or 0.5m or 1 => (value * 12).ToString("0", CultureInfo.InvariantCulture),
-            _ => OwnRepeat
+            (12, RepeatIntervalUnit.Months) => (1, RepeatIntervalUnit.Years),
+            ( < 1, RepeatIntervalUnit.Years) => (Input.RepeatIntervalValue * 12, RepeatIntervalUnit.Months),
+            var given => given
         };
+        repeat = value is null ? NoRepeat : Repeats.FirstOrDefault(choice => choice.Value == value && choice.Unit == unit).Label ?? OwnRepeat;
         Input.IsRepeatIntervalRequired = repeat == OwnRepeat;
         date = Completing is null && Input.IsOpen ? ChoiceFor(Input.FollowUpDate) : ChoiceFor(Input.Date);
         Input.IsFollowUpDateRequired = Completing is null ? date == DateChoice.Own : Completing.RepeatIntervalValue.HasValue;
@@ -351,11 +381,13 @@
     {
         repeat = choice;
         Input.IsRepeatIntervalRequired = choice == OwnRepeat;
-        if (choice != OwnRepeat)
+        if (choice == NoRepeat)
         {
-            var months = decimal.Parse(choice, CultureInfo.InvariantCulture);
-            Input.RepeatIntervalValue = months == 0 ? null : months == 12 ? 1 : months;
-            Input.RepeatIntervalUnit = months == 12 ? RepeatIntervalUnit.Years : RepeatIntervalUnit.Months;
+            Input.RepeatIntervalValue = null;
+        }
+        else if (choice != OwnRepeat)
+        {
+            (_, Input.RepeatIntervalValue, Input.RepeatIntervalUnit) = Repeats.First(item => item.Label == choice);
         }
     }
 
@@ -364,7 +396,7 @@
         isMoreOpen |= new[] { nameof(Input.Notes), nameof(Input.Cost), nameof(Input.Mileage), nameof(Input.Brand), nameof(Input.Model), nameof(Input.Specifications) }
             .Any(name => context.GetValidationMessages(context.Field(name)).Any());
 
-    private static string Text(DateOnly value) => value.ToString("d MMMM yyyy", SwedishCulture);
+    private static string Text(DateOnly value, bool withWeekday) => value.ToString(withWeekday ? "dddd d MMMM yyyy" : "d MMMM yyyy", SwedishCulture);
 
     private enum DateChoice
     {

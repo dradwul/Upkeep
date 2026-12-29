@@ -34,9 +34,8 @@ Everything is stored in one browser on one device, so this is the largest risk.
 
 ### 2. Repeat on a weekday
 
-- [ ] Build Phase 3, for example every Tuesday, or every four months on a Sunday.
-  Decide the weekday rule first.
-- [ ] Add every week and every other week to the choices under **Upprepas**.
+- [x] Build Phase 3, for example every Tuesday, or every four months on a Sunday.
+- [x] Add every week and every other week to the choices under **Upprepas**.
 
 ### 3. Show only the fields that matter
 
@@ -132,14 +131,15 @@ and mark individual steps complete without confusing the task with its history.
 
 Address request 4.
 
-- [ ] Allow a recurrence to target a weekday, for example every four months on a
+- [x] Allow a recurrence to target a weekday, for example every four months on a
   Sunday.
-- Decide and label the weekday rule before implementation. Recommended initial
-  rule: use the first selected weekday on or after the calculated recurrence
-  date. “Nearest weekday” can mean either before or after and should not be
-  implied without an explicit choice.
+- [x] Use the first selected weekday on or after the calculated date. The next date
+  is counted from the calculated date and not from the weekday, since the dates
+  would otherwise slip and in the end skip a month.
 - [x] Show the calculated next occurrence in the form before saving.
-- [ ] Apply the same rule to the dashboard and calendar export.
+- [x] Apply the same rule to the dashboard and calendar export.
+- [ ] A monthly task without a weekday on the 29th to the 31st: the app uses the last
+  day of a short month, while the rule in the calendar file skips that month.
 
 **Acceptance:** [ ] Date calculations behave consistently across month
 lengths, leap years, overdue tasks, and calendar exports.

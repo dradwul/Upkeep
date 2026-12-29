@@ -25,6 +25,14 @@ public sealed class EntryInput : IValidatableObject
 
     public RepeatIntervalUnit RepeatIntervalUnit { get; set; } = RepeatIntervalUnit.Months;
 
+    public DayOfWeek? RepeatWeekday { get; set; }
+
+    /// <summary>See <see cref="LogEntry.RepeatFrom"/>. Used for as long as the date is <see cref="UnchangedDate"/>.</summary>
+    public DateOnly? RepeatFrom { get; set; }
+
+    /// <summary>The date the task already has. Null when it is new or gets another weekday.</summary>
+    public DateOnly? UnchangedDate { get; set; }
+
     /// <summary>The user has chosen to give an interval of their own.</summary>
     public bool IsRepeatIntervalRequired { get; set; }
 
@@ -55,6 +63,21 @@ public sealed class EntryInput : IValidatableObject
 
     /// <summary>It is something that remains to be done.</summary>
     public bool IsOpen => IsTask && !IsCompleted;
+
+    /// <summary>Sets when the task is due and how it repeats. With a new date or weekday it is moved to the weekday.</summary>
+    public void ApplySchedule(LogEntry entry)
+    {
+        var isRepeating = IsTask && FollowUpDate.HasValue && RepeatIntervalValue.HasValue;
+        var weekday = isRepeating && RepeatIntervalUnit != RepeatIntervalUnit.Days ? RepeatWeekday : null;
+        var isUnchanged = FollowUpDate == UnchangedDate;
+        entry.RepeatIntervalValue = isRepeating ? RepeatIntervalValue : null;
+        entry.RepeatIntervalUnit = RepeatIntervalUnit;
+        entry.RepeatWeekday = weekday;
+        entry.RepeatFrom = weekday is null ? null : isUnchanged ? RepeatFrom ?? FollowUpDate : FollowUpDate;
+        entry.FollowUpDate = !IsTask ? null
+            : FollowUpDate is { } date && !isUnchanged ? RepeatInterval.OnWeekday(date, weekday)
+            : FollowUpDate;
+    }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

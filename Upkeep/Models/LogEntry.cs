@@ -20,6 +20,20 @@ public sealed class LogEntry
 
     public RepeatIntervalUnit RepeatIntervalUnit { get; set; } = RepeatIntervalUnit.Months;
 
+    /// <summary>
+    /// The task is always due on this day: the first one on or after the date the interval gives. It then follows that
+    /// schedule, whenever it is done. Not used with an interval in days.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DayOfWeek? RepeatWeekday { get; set; }
+
+    /// <summary>
+    /// The date the interval gave, before it was moved to <see cref="RepeatWeekday"/>. The next date is counted from here,
+    /// since the dates would otherwise slip a few days every time.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? RepeatFrom { get; set; }
+
     public Guid? RecurrenceSeriesId { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

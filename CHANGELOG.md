@@ -33,6 +33,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Added
 
+- Repeat a task every week or every other week, and on a weekday, for example every Tuesday or every four months on a Sunday. Backups use format version 6; older backups can still be restored.
 - Remind about a backup on the overview when something has changed and the latest one is more than 30 days old, show the date of the latest backup under **Verktyg**, and ask the browser to keep the data.
 - Record cables and pipes in the ground around a home: draw the route on photos, under or above ground, and add depth, length, and, for an exact place, points measured from two fixed points with a map drawn to scale. Backups use format version 5; older backups can still be restored.
 - Add ready-made maintenance schedules for a home or a car, with dates and intervals to adjust.
