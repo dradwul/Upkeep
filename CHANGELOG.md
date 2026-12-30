@@ -6,6 +6,7 @@ Notable changes to Upkeep are recorded here. Unreleased changes are grouped for 
 
 ### Changed
 
+- Ask for mileage only for cars, and no longer for a house or a heat pump. A mileage that is already saved is kept.
 - Open the task or event itself when it is chosen in the search, instead of only its category. Tasks come first in the results, with the date they are to be done instead of the date they were added.
 - Make the category page calmer: what remains to be done comes first and can be ticked off there, what is done has a history of its own, and most buttons are gathered in one menu for the category and one for each asset.
 - Show the tasks higher up on phones: adding a task takes one row until something is written, the search opens with a button, and the offer of ready-made schedules comes after the tasks.

@@ -39,8 +39,7 @@ Everything is stored in one browser on one device, so this is the largest risk.
 
 ### 3. Show only the fields that matter
 
-- [ ] Show mileage for cars only, and keep values that are already saved. Today
-  the form asks for it on every asset, also a house.
+- [x] Show mileage for cars only, and keep values that are already saved.
 - [ ] Decide which types need brand, model, and specifications.
 
 ### 4. Better photos on tasks and events
@@ -170,7 +169,7 @@ Address requests 8 and 10.
 - [x] Group optional fields and keep the common task form focused.
 - [x] Give each asset an explicit type and allow optional type-specific details;
   require only the asset name and type.
-- [ ] Treat mileage as vehicle-specific. Do not infer this from an icon alone:
+- [x] Treat mileage as vehicle-specific. Do not infer this from an icon alone:
   icons are presentation, not reliable data types. Add an explicit asset type
   or configurable fields if automatic field selection is needed.
 - [ ] Keep brand/model available where useful for equipment, such as a heat pump.

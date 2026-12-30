@@ -744,7 +744,7 @@
     {
         <EntryForm @key="newLogEntry" Input="newLogEntry" IsEditing="editingLogEntry is not null" Completing="completingReminder"
                    Place="@targetSubCategory.PathIn(categories.First(category => category.SubCategories.Contains(targetSubCategory)))"
-                   Targets="TargetOptions" ShowAssetFields="ShowAssetFields"
+                   Targets="TargetOptions" ShowAssetFields="ShowAssetFields" ShowMileage="ShowMileage"
                    MaxPhotos="MaxPhotosPerEntry" MaxSteps="MaxInstructionsPerEntry" MaxStepLength="MaxInstructionTextLength"
                    PhotoError="@photoError" Error="@logEntryError"
                    OnAddPhotos="AddLogPhotos" OnChange="StateHasChanged" OnSave="CreateLogEntry" OnCancel="CloseAddLogEntry" />
@@ -962,11 +962,17 @@
     private static SubCategory GetTarget(Category category, Guid? targetId) =>
         category.Assets.FirstOrDefault(asset => asset.Id == targetId) ?? category.GetOrAddGeneral();
 
-    /// <summary>The fields for things, such as brand and mileage, are left out for tasks without an asset unless they hold something.</summary>
-    private bool ShowAssetFields =>
-        (completingReminder is null
-            ? FindTargetCategory(newLogEntry.DestinationId)?.Id != newLogEntry.DestinationId
-            : targetSubCategory is { IsGeneral: false }) || newLogEntry.Mileage.HasValue ||
+    /// <summary>The asset that the form is about, or null for a category's own tasks.</summary>
+    private SubCategory? EntryAsset =>
+        completingReminder is null
+            ? categories.SelectMany(category => category.Assets).FirstOrDefault(asset => asset.Id == newLogEntry.DestinationId)
+            : targetSubCategory is { IsGeneral: false } ? targetSubCategory : null;
+
+    /// <summary>Only cars have a mileage, but one that is already written is never hidden.</summary>
+    private bool ShowMileage => EntryAsset?.AssetType == AssetType.Vehicle || newLogEntry.Mileage.HasValue;
+
+    /// <summary>The fields for things, such as brand and model, are left out for tasks without an asset unless they hold something.</summary>
+    private bool ShowAssetFields => EntryAsset is not null ||
         newLogEntry.Brand.Length > 0 || newLogEntry.Model.Length > 0 || newLogEntry.Specifications.Length > 0;
 
     private string EntryFormTitle =>

@@ -129,19 +129,21 @@
                     <InputNumber id="entry-cost" class="stil-input" @bind-Value="Input.Cost" step="0.01" inputmode="decimal" ParsingErrorMessage="Skriv kostnaden med siffror." />
                     <ValidationMessage For="@(() => Input.Cost)" class="stil-field-error" />
                 </div>
-                @if (ShowAssetFields)
+                @if (ShowMileage)
                 {
                     <div class="stil-field">
                         <label class="stil-label" for="entry-mileage">Miltal (km)</label>
                         <InputNumber id="entry-mileage" class="stil-input" @bind-Value="Input.Mileage" inputmode="numeric" ParsingErrorMessage="Skriv hela kilometer." />
                         <ValidationMessage For="@(() => Input.Mileage)" class="stil-field-error" />
                     </div>
-                    <StilTextBox Label="Märke" @bind-Value="Input.Brand" maxlength="80" />
-                    <StilTextBox Label="Modell" @bind-Value="Input.Model" maxlength="80" />
                 }
             </div>
             @if (ShowAssetFields)
             {
+                <div class="entry-pair">
+                    <StilTextBox Label="Märke" @bind-Value="Input.Brand" maxlength="80" />
+                    <StilTextBox Label="Modell" @bind-Value="Input.Model" maxlength="80" />
+                </div>
                 <StilTextBox Label="Specifikationer" @bind-Value="Input.Specifications" maxlength="300" />
             }
             @if (Completing is null && Input.Instructions.Count > 0)
@@ -253,6 +255,9 @@
     public bool ShowAssetFields { get; set; }
 
     [Parameter]
+    public bool ShowMileage { get; set; }
+
+    [Parameter]
     public int MaxPhotos { get; set; }
 
     [Parameter]
@@ -270,7 +275,7 @@
     [Parameter]
     public EventCallback<InputFileChangeEventArgs> OnAddPhotos { get; set; }
 
-    /// <summary>It became a task or an event, or belongs somewhere else, which the heading and <see cref="ShowAssetFields"/> follow.</summary>
+    /// <summary>It became a task or an event, or belongs somewhere else, which the heading and the fields that are shown follow.</summary>
     [Parameter]
     public EventCallback OnChange { get; set; }
 
